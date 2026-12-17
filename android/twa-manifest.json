@@ -1,0 +1,10 @@
+{
+  "packageId": "streaming.liveky.app",
+  "host": "liveky-streaming.go.altare.global",
+  "name": "Liveky.streaming",
+  "launcherName": "Liveky",
+  "display": "standalone",
+  "themeColor": "#53fc18",
+  "backgroundColor": "#0b0e11",
+  "startUrl": "/"
+}

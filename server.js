@@ -23,9 +23,9 @@ const CATEGORIES = ['Just Chatting', 'IRL', 'GTA V', 'Free Fire', 'Mobile Legend
 [HLS_DIR, UPLOAD_DIR, THUMB_DIR, MEDIA_DIR].forEach((d) => fs.mkdirSync(d, { recursive: true }));
 
 // ---------- database JSON entheng ----------
-let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [], ads: [], promotions: [], payouts: [], settings: {} };
+let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [], ads: [], promotions: [], payouts: [], polls: [], ledger: [], settings: {} };
 if (fs.existsSync(DB_FILE)) { try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* mulai anyar */ } }
-for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation','ads','promotions','payouts']) if (!Array.isArray(db[k])) db[k] = [];
+for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation','ads','promotions','payouts','polls','ledger']) if (!Array.isArray(db[k])) db[k] = [];
 for (const u of db.users) { u.moderators ||= []; u.bannedWords ||= ''; u.slowMode ||= 0; if (u.antiBot == null) u.antiBot = true; u.views ||= 0; u.peakViewers ||= 0; u.totalLiveSec ||= 0; }
 if (db.users.length && !db.users.some((u) => u.isAdmin)) db.users.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))[0].isAdmin = true;
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || '').toLowerCase();
@@ -53,6 +53,19 @@ const userByKey = (k) => db.users.find((u) => u.streamKey === k);
 function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') };
 }
+const b32 = (buf) => { const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits=0,val=0,out=''; for(const b of buf){val=(val<<8)|b;bits+=8;while(bits>=5){out+=A[(val>>>(bits-5))&31];bits-=5;}} if(bits>0)out+=A[(val<<(5-bits))&31]; return out; };
+const totpCode = (secret, step) => { const key=Buffer.from(secret,'base64'); const msg=Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(step)); const h=crypto.createHmac('sha1',key).update(msg).digest(); const o=h[h.length-1]&15; const n=((h[o]&127)<<24)|((h[o+1]&255)<<16)|((h[o+2]&255)<<8)|(h[o+3]&255); return String(n%1000000).padStart(6,'0'); };
+const verifyTotp = (u, code) => { if(!u.totpSecret) return true; const step=Math.floor(Date.now()/30000); return [-1,0,1].some((d)=>totpCode(u.totpSecret,step+d)===String(code||'')); };
+function backupDb() {
+  try {
+    const dir = path.join(DATA_DIR, 'backups'); fs.mkdirSync(dir, { recursive: true });
+    const fn = path.join(dir, 'db-' + new Date().toISOString().slice(0,10) + '.json');
+    fs.writeFileSync(fn, JSON.stringify(db));
+    const files = fs.readdirSync(dir).sort(); while (files.length > 7) fs.unlinkSync(path.join(dir, files.shift()));
+    return fn;
+  } catch { return null; }
+}
+setInterval(backupDb, 864e5).unref?.();
 function checkPassword(pw, u) {
   const h = crypto.scryptSync(pw, u.salt, 64);
   return crypto.timingSafeEqual(h, Buffer.from(u.hash, 'hex'));
@@ -289,7 +302,7 @@ function publicChannel(u, me) {
     memberPrice: u.memberPrice || 0, memberLink: u.memberLink || '', memberOnlyChat: !!u.memberOnlyChat,
     hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
     displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
-    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], qrisImage: u.qrisImage || '', thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
+    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], qrisImage: u.qrisImage || '', customEmotes: u.customEmotes || [], membershipTiers: u.membershipTiers || [], raidTarget: u.raidTarget || '', emailVerified: !!u.emailVerified, thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
     nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
     promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
     isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
@@ -306,27 +319,27 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auth/providers') return send(res, 200, { providers: Object.fromEntries(Object.entries(PROVIDERS).map(([k, v]) => [k, !!(v.id && v.secret)])) });
     if (p === '/api/register' && req.method === 'POST') {
       if (rateLimited('register:' + clientIp(req), 5, 3600000)) return send(res, 429, { error: 'Too many registrations. Try again later.' });
-      const { username, password } = await readBody(req);
+      const body = await readBody(req); const { username, password } = body;
       const name = String(username || '').trim().toLowerCase();
       if (!/^[a-z0-9_]{3,24}$/.test(name)) return send(res, 400, { error: 'Username must be 3-24 characters: lowercase letters, numbers, underscore.' });
       if (String(password || '').length < 6) return send(res, 400, { error: 'Password must be at least 6 characters.' });
       if (userByName(name)) return send(res, 409, { error: 'Username is already taken.' });
       const { salt, hash } = hashPassword(String(password));
-      const user = { username: name, salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now() };
+      const user = { username: name, email: String(body.email || '').slice(0,120), emailVerified: false, verifyToken: crypto.randomBytes(16).toString('hex'), salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now() };
       if (!db.users.some((x) => x.isAdmin)) user.isAdmin = true;
       db.users.push(user); saveDb();
       res.setHeader('Set-Cookie', `liveky=${makeSession(name)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
       return send(res, 201, { ok: true, username: name });
     }
     if (p === '/api/login' && req.method === 'POST') {
-      const { username, password } = await readBody(req);
+      const body = await readBody(req); const { username, password } = body;
       const loginName = String(username || '').trim().toLowerCase();
       const lockKey = 'loginfail:' + clientIp(req) + ':' + loginName;
       const fails = (rateHits.get(lockKey) || []).filter((x) => Date.now() - x < 3600000);
       rateHits.set(lockKey, fails);
       if (fails.length >= 3) return send(res, 429, { error: 'Login locked for 1 hour after 3 failed attempts.' });
       const user = userByName(loginName);
-      if (!user || !checkPassword(String(password || ''), user)) {
+      if (!user || !checkPassword(String(password || ''), user) || !verifyTotp(user, body.totp)) {
         fails.push(Date.now()); rateHits.set(lockKey, fails);
         return send(res, 401, { error: fails.length >= 3 ? 'Wrong username or password. Login locked for 1 hour.' : 'Wrong username or password.' });
       }
@@ -396,6 +409,10 @@ const server = http.createServer(async (req, res) => {
       for (const [k, max] of [['displayName',40],['bio',500],['socialLinks',500],['nextLiveTitle',120],['bannedWords',500]]) if (body[k] != null) me[k] = String(body[k]).slice(0, max);
       if (body.donationLink != null) me.donationLink = cleanUrl(body.donationLink);
       if (body.paymentMethods != null) me.paymentMethods = cleanPaymentMethods(body.paymentMethods);
+      if (body.customEmotes != null) me.customEmotes = String(body.customEmotes).split(',').map((x)=>x.trim().slice(0,24)).filter(Boolean).slice(0,30);
+      if (body.membershipTiers != null) me.membershipTiers = String(body.membershipTiers).split('\n').map((line)=>{const [name,price]=line.split('|').map((x)=>(x||'').trim());return{name:(name||'').slice(0,40),price:Math.max(0,Math.round(+price||0))};}).filter((x)=>x.name).slice(0,5);
+      if (body.raidTarget != null) me.raidTarget = String(body.raidTarget).toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,24);
+      if (body.email != null) { me.email = String(body.email).slice(0,120); me.emailVerified = false; me.verifyToken = crypto.randomBytes(16).toString('hex'); }
       if (body.nextLiveAt != null) me.nextLiveAt = String(body.nextLiveAt).slice(0, 40);
       if (body.antiBot != null) me.antiBot = !!body.antiBot;
       if (body.slowMode != null) me.slowMode = Math.max(0, Math.min(120, +body.slowMode || 0));
@@ -513,6 +530,66 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { ok: true });
     }
 
+
+    if (p === '/api/auth/verify' && req.method === 'GET') {
+      const u = db.users.find((x) => x.verifyToken && x.verifyToken === url.searchParams.get('token'));
+      if (!u) return send(res, 404, { error: 'Invalid token.' });
+      u.emailVerified = true; u.verifyToken = ''; saveDb(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/auth/reset-request' && req.method === 'POST') {
+      const body = await readBody(req);
+      const u = userByName(String(body.username || '').toLowerCase());
+      if (u) { u.resetToken = crypto.randomBytes(16).toString('hex'); u.resetExpires = Date.now() + 3600e3; saveDb(); }
+      return send(res, 200, { ok: true, message: 'If the account exists, ask admin for the reset link or check email when SMTP is configured.' });
+    }
+    if (p === '/api/auth/reset' && req.method === 'POST') {
+      const body = await readBody(req);
+      const u = db.users.find((x) => x.resetToken && x.resetToken === body.token && x.resetExpires > Date.now());
+      if (!u || String(body.password || '').length < 6) return send(res, 400, { error: 'Invalid token or password too short.' });
+      Object.assign(u, hashPassword(String(body.password))); u.resetToken = ''; saveDb(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/me/2fa/setup' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      me.totpSecret = crypto.randomBytes(20).toString('base64'); saveDb();
+      return send(res, 200, { ok: true, secret: b32(Buffer.from(me.totpSecret,'base64')), otpauth: `otpauth://totp/Liveky:${me.username}?secret=${b32(Buffer.from(me.totpSecret,'base64'))}&issuer=Liveky` });
+    }
+    if (p === '/api/me/2fa/disable' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      if (!verifyTotp(me, body.totp)) return send(res, 400, { error: 'Wrong 2FA code.' });
+      me.totpSecret = ''; saveDb(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/payments/webhook' && req.method === 'POST') {
+      if (!process.env.PAYMENT_WEBHOOK_SECRET || req.headers['x-webhook-secret'] !== process.env.PAYMENT_WEBHOOK_SECRET) return send(res, 403, { error: 'Invalid webhook secret.' });
+      const body = await readBody(req);
+      const amount = Math.round(+body.amount || 0);
+      const streamer = userByName(String(body.channel || '').toLowerCase());
+      if (!streamer || amount <= 0) return send(res, 400, { error: 'Invalid channel or amount.' });
+      const feePct = Math.max(0, Math.min(50, +(db.settings.platformFeePct ?? 10)));
+      const fee = Math.round(amount * feePct / 100);
+      streamer.balance = (streamer.balance || 0) + amount - fee;
+      db.ledger.unshift({ id: crypto.randomBytes(6).toString('hex'), type: String(body.type || 'donation'), channel: streamer.username, amount, fee, net: amount - fee, at: Date.now() });
+      saveDb(); return send(res, 200, { ok: true, fee, net: amount - fee });
+    }
+    const pollMatch = /^\/api\/channels\/([a-z0-9_]+)\/poll$/.exec(p);
+    if (pollMatch && req.method === 'GET') return send(res, 200, { poll: db.polls.find((x) => x.channel === pollMatch[1] && x.active) || null });
+    if (pollMatch && req.method === 'POST') {
+      if (!me || me.username !== pollMatch[1]) return send(res, 403, { error: 'Streamer only.' });
+      const body = await readBody(req);
+      db.polls.forEach((x) => { if (x.channel === me.username) x.active = false; });
+      const options = (Array.isArray(body.options) ? body.options : []).map((x)=>String(x).slice(0,60)).filter(Boolean).slice(0,6);
+      if (!body.question || options.length < 2) return send(res, 400, { error: 'Question and at least 2 options required.' });
+      const poll = { id: crypto.randomBytes(6).toString('hex'), channel: me.username, question: String(body.question).slice(0,140), options, votes: {}, active: true, at: Date.now() };
+      db.polls.unshift(poll); saveDb(); return send(res, 201, { ok: true, poll });
+    }
+    const voteMatch = /^\/api\/polls\/([a-z0-9]+)\/vote$/.exec(p);
+    if (voteMatch && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      const poll = db.polls.find((x) => x.id === voteMatch[1] && x.active);
+      if (!poll || !(+body.option >= 0 && +body.option < poll.options.length)) return send(res, 400, { error: 'Invalid vote.' });
+      poll.votes[me.username] = +body.option; saveDb(); return send(res, 200, { ok: true, poll });
+    }
     if (p === '/api/ads' && req.method === 'GET') {
       const placement = url.searchParams.get('placement') || 'home';
       const now = Date.now();
@@ -553,7 +630,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { stats: { users: db.users.length, live: db.users.filter((u) => isLive(u.username)).length, reports: db.reports.filter((r) => r.status === 'open').length, members: db.memberships.length, donations: db.donations.length },
         users: db.users.map((u) => ({ ...publicChannel(u, me), createdAt: u.createdAt, isAdmin: isAdmin(u) })), reports: db.reports.slice(0, 100),
         ads: db.ads, promotions: db.promotions.slice(0, 100), payouts: db.payouts.slice(0, 100), settings: db.settings,
-        revenue: { ads: db.ads.reduce((n,a)=>n+(a.price||0),0), promotions: db.promotions.filter((x)=>x.status==='approved').reduce((n,x)=>n+(x.price||0),0) } });
+        ledger: db.ledger.slice(0,100), config: { cdn: !!process.env.CDN_BASE_URL, paymentWebhook: !!process.env.PAYMENT_WEBHOOK_SECRET, aiModeration: !!process.env.AI_MODERATION_URL, publicUrl: process.env.PUBLIC_URL || '' }, revenue: { ads: db.ads.reduce((n,a)=>n+(a.price||0),0), promotions: db.promotions.filter((x)=>x.status==='approved').reduce((n,x)=>n+(x.price||0),0) } });
     }
 
     if (p === '/api/admin/ads' && req.method === 'POST') {
@@ -574,6 +651,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/admin/settings' && req.method === 'PUT') {
       if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
       const body = await readBody(req);
+      if (body.platformFeePct != null) db.settings.platformFeePct = Math.max(0, Math.min(50, +body.platformFeePct || 0));
       if (body.promotionPaymentLink != null) db.settings.promotionPaymentLink = cleanUrl(body.promotionPaymentLink);
       if (body.paymentMethods != null) db.settings.paymentMethods = cleanPaymentMethods(body.paymentMethods);
       if (body.qrisData) {
@@ -621,6 +699,17 @@ const server = http.createServer(async (req, res) => {
       } else rec.status = 'rejected';
       db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: rec.channel, channel: rec.channel, text: `Payout Rp${rec.amount.toLocaleString('id-ID')} ${rec.status}`, at: Date.now(), read: false });
       saveDb(); return send(res, 200, { ok: true });
+    }
+
+    if (p === '/api/admin/backup' && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const fn = backupDb(); return send(res, 200, { ok: !!fn, file: fn ? path.basename(fn) : '' });
+    }
+    if (p === '/api/admin/backup/download' && req.method === 'GET') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const fn = backupDb(); if (!fn) return send(res, 500, { error: 'Backup failed.' });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Disposition': 'attachment; filename="liveky-backup.json"' });
+      return res.end(fs.readFileSync(fn));
     }
     const adminMatch = /^\/api\/admin\/(users|reports)\/([a-z0-9_]+)\/(suspend|resolve)$/.exec(p);
     if (adminMatch && req.method === 'POST') {

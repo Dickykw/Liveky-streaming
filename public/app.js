@@ -27,6 +27,7 @@ async function loadMe() {
   document.getElementById('btnAdmin').classList.toggle('hidden', !(me && me.isAdmin));
   document.getElementById('btnNotif').textContent = '🔔' + (me && me.unread ? ' ' + me.unread : '');
 }
+async function resetRequest(){ const u=document.getElementById('username').value.trim(); await api('/api/auth/reset-request',{method:'POST',body:JSON.stringify({username:u})}); alert('Minta link reset ke admin / cek email jika SMTP aktif'); }
 async function logout() { await api('/api/logout', { method: 'POST' }); await loadMe(); go('#/'); route(); }
 
 async function adSlot(placement) {
@@ -115,6 +116,8 @@ async function channelPage(name) {
         <p class="muted" id="liveState">${c.live ? t('live') : t('offline')}</p>
         ${c.bio ? `<p>${esc(c.bio)}</p>` : ''}
         ${c.socialLinks ? `<p class="muted">${esc(c.socialLinks)}</p>` : ''}
+        ${c.raidTarget ? `<p class="muted">Raid/host: <a href="#/channel/${esc(c.raidTarget)}">@${esc(c.raidTarget)}</a></p>` : ''}
+        <div id="pollBox"></div>
         ${(c.paymentMethods || []).length ? `<p class="muted">Pembayaran: ${c.paymentMethods.map((m)=>esc(m.type)).join(' · ')}</p>` : ''}
         ${c.nextLiveAt ? `<p class="muted">🗓️ ${esc(c.nextLiveTitle || 'Live')} · ${new Date(c.nextLiveAt).toLocaleString()}</p>` : ''}
         ${c.memberExpiresAt && c.isMember ? `<p class="muted">⭐ ${t('memberUntil')} ${new Date(c.memberExpiresAt).toLocaleDateString()}</p>` : ''}
@@ -150,6 +153,7 @@ async function channelPage(name) {
     if (fresh.live && !video.src) tryPlay();
   }, 8000);
   adSlot('channel').then((h)=>{const b=document.getElementById('mediaBox'); if(b&&h)b.insertAdjacentHTML('beforebegin',h);});
+  loadPoll(name);
   loadMedia(name);
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?channel=${encodeURIComponent(name)}`);
   ws.onmessage = (ev) => {
@@ -201,6 +205,8 @@ function showPaymentMethods(title, methods, link, qrisImage) {
   alert(title + '\n\n' + (lines || link || 'Metode pembayaran belum dipasang.'));
 }
 function setQuality(v) { if (window.livekyHls) window.livekyHls.currentLevel = +v; }
+async function loadPoll(name){ const d=await api('/api/channels/'+encodeURIComponent(name)+'/poll').catch(()=>({poll:null})); const b=document.getElementById('pollBox'); if(!b||!d.poll)return; const counts=d.poll.options.map((_,i)=>Object.values(d.poll.votes||{}).filter((v)=>v===i).length); b.innerHTML='<div class="card"><div class="body"><h3>'+esc(d.poll.question)+'</h3>'+d.poll.options.map((o,i)=>`<p><button class="btn-dark" onclick="votePoll('${d.poll.id}',${i},'${esc(name)}')">${esc(o)} · ${counts[i]}</button></p>`).join('')+'</div></div>'; }
+async function votePoll(id,option,name){ await api('/api/polls/'+id+'/vote',{method:'POST',body:JSON.stringify({option})}); loadPoll(name); }
 async function loadMedia(name) {
   const box = document.getElementById('mediaBox'); if (!box) return;
   const d = await api('/api/channels/' + name + '/media').catch(() => ({vods:[],clips:[]}));
@@ -210,7 +216,8 @@ async function loadMedia(name) {
 async function makeClip(name) {
   if (!me) return go('#/login');
   const title = prompt(t('clip') + ' (30s)', ''); if (title === null) return;
-  try { await api(`/api/channels/${name}/clip`, {method:'POST', body:JSON.stringify({title, duration:30})}); alert(t('saved')); loadMedia(name); }
+  try { await api(`/api/channels/${name}/clip`, {method:'POST', body:JSON.stringify({title, duration:30})}); alert(t('saved')); loadPoll(name);
+  loadMedia(name); }
   catch(e){ alert(e.message); }
 }
 async function clipVod(id) {
@@ -270,6 +277,10 @@ async function adminPage() {
   <label>Link pembayaran promosi ke pemilik</label><input id="promoPayLink" value="${esc(d.settings?.promotionPaymentLink || '')}" placeholder="https://saweria.co/...">
   <p><button class="btn-dark" onclick="saveAdminSettings()">Simpan Link Pembayaran</button></p>
   ${(d.promotions||[]).map((x)=>`<div class="row"><span>@${esc(x.channel)} · ${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</span><span style="flex:1"></span>${x.status==='pending'?`<button class="btn-green" onclick="promoAction('${esc(x.id)}','approve')">Setujui</button><button class="btn-dark" onclick="promoAction('${esc(x.id)}','reject')">Tolak</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}
+  <h3>Sistem</h3><p class="muted">CDN ${d.config?.cdn?'aktif':'belum'} · Payment webhook ${d.config?.paymentWebhook?'aktif':'belum'} · AI moderation ${d.config?.aiModeration?'aktif':'belum'} · Domain ${esc(d.config?.publicUrl||'belum')}</p>
+  <label>Potongan platform %</label><input id="platformFeePct" type="number" value="${esc(d.settings?.platformFeePct ?? 10)}">
+  <p><button class="btn-dark" onclick="makeBackup()">Backup Database</button> <a class="btn-dark" href="/api/admin/backup/download">Download Backup</a></p>
+  <h3>Ledger Payment Gateway</h3>${(d.ledger||[]).map((x)=>`<p class="muted">${esc(x.type)} @${esc(x.channel)} Rp${Number(x.amount).toLocaleString('id-ID')} fee Rp${Number(x.fee).toLocaleString('id-ID')} net Rp${Number(x.net).toLocaleString('id-ID')}</p>`).join('') || '<p class="muted">-</p>'}
   <h3>Pencairan Streamer</h3>
   <label>Username streamer</label><input id="creditUser"><label>Tambah saldo platform (Rp)</label><input id="creditAmount" type="number">
   <p><button class="btn-dark" onclick="creditStreamer()">Tambah Saldo</button></p>
@@ -279,8 +290,9 @@ async function adminPage() {
 }
 async function createAd(){ await api('/api/admin/ads',{method:'POST',body:JSON.stringify({title:document.getElementById('adTitle').value,imageUrl:document.getElementById('adImage').value,linkUrl:document.getElementById('adLink').value,placement:document.getElementById('adPlacement').value,price:+document.getElementById('adPrice').value,days:+document.getElementById('adDays').value})}); adminPage(); }
 async function adAction(id,action){ await api(`/api/admin/ads/${id}/${action}`,{method:'POST'}); adminPage(); }
-async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value),qrisData})}); alert(t('saved')); }
+async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value),qrisData,platformFeePct:+document.getElementById('platformFeePct').value})}); alert(t('saved')); }
 async function promoAction(id,action){ await api(`/api/admin/promotions/${id}/${action}`,{method:'POST'}); adminPage(); }
+async function makeBackup(){ const d=await api('/api/admin/backup',{method:'POST'}); alert('Backup '+d.file); }
 async function creditStreamer(){ await api('/api/admin/credit',{method:'POST',body:JSON.stringify({username:document.getElementById('creditUser').value,amount:+document.getElementById('creditAmount').value})}); adminPage(); }
 async function payoutAction(id,action){ await api(`/api/admin/payouts/${id}/${action}`,{method:'POST'}); adminPage(); }
 async function adminSuspend(name){ await api(`/api/admin/users/${name}/suspend`,{method:'POST'}); adminPage(); }
@@ -352,6 +364,15 @@ async function dashboard() {
       <select id="promoDays"><option value="1">1 hari · Rp10.000</option><option value="3">3 hari · Rp25.000</option><option value="7" selected>7 hari · Rp50.000</option><option value="30">30 hari · Rp150.000</option></select>
       <p><button class="btn-green" onclick="requestPromotion()">Minta Promosi</button> ${promo.paymentLink?`<button class="btn-dark" onclick="window.open('${esc(promo.paymentLink)}','_blank')">Bayar Promosi</button>`:''}</p>
       ${promo.promotions.map((x)=>`<p class="muted">${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</p>`).join('')}
+      <h3>Keamanan & Fitur Streamer</h3>
+      <label>Email</label><input id="email" value="${esc(me.email || '')}"><p class="muted">Email verified: ${me.emailVerified ? 'ya' : 'belum'}</p>
+      <p><button class="btn-dark" onclick="setup2fa()">Aktifkan 2FA</button></p><p id="twofaBox" class="muted"></p>
+      <label>Emote khusus (pisah koma)</label><input id="customEmotes" value="${esc((me.customEmotes||[]).join(', '))}" placeholder="GG, POG, GAS">
+      <label>Membership bertingkat (Nama | Harga per baris)</label><textarea id="membershipTiers" rows="3" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc((me.membershipTiers||[]).map((x)=>x.name+' | '+x.price).join('\n'))}</textarea>
+      <label>Raid/host ke channel</label><input id="raidTarget" value="${esc(me.raidTarget || '')}" placeholder="username tujuan">
+      <h3>Polling / Prediksi</h3><label>Pertanyaan</label><input id="pollQuestion"><label>Pilihan (pisah koma)</label><input id="pollOptions" placeholder="Menang, Kalah">
+      <p><button class="btn-dark" onclick="createPoll()">Mulai Polling</button></p>
+      <h3>Analytics</h3><p class="muted">Views ${me.views||0} · Peak ${me.peakViewers||0} · Live total ${Math.round((me.totalLiveSec||0)/60)} menit · Followers ${me.followers||0} · Members ${manage.members.length} · Donasi disetujui Rp${manage.donations.filter((d)=>d.status==='approved').reduce((n,d)=>n+(d.amount||0),0).toLocaleString('id-ID')}</p>
       <h3>Pencairan Saldo Streamer</h3>
       <p>Saldo platform: <b>Rp${Number(payout.balance||0).toLocaleString('id-ID')}</b></p>
       <p class="muted">Donasi/membership sing dibayar langsung neng DANA/ShopeePay/GoPay/Bank/QRIS streamer ora perlu dicairna maning. Saldo iki mung kanggo duit sing dititipna/dikumpulna platform.</p>
@@ -365,6 +386,8 @@ async function dashboard() {
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
+async function setup2fa(){ const d=await api('/api/me/2fa/setup',{method:'POST'}); document.getElementById('twofaBox').textContent='Secret 2FA: '+d.secret+' | '+d.otpauth; }
+async function createPoll(){ await api('/api/channels/'+encodeURIComponent(me.username)+'/poll',{method:'POST',body:JSON.stringify({question:document.getElementById('pollQuestion').value,options:document.getElementById('pollOptions').value.split(',')})}); alert('Polling aktif'); }
 async function requestPayout(){ await api('/api/me/payout',{method:'POST',body:JSON.stringify({amount:+document.getElementById('payoutAmount').value})}); alert('Pending'); dashboard(); }
 async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink, d.qrisImage); alert('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
 async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
@@ -372,7 +395,7 @@ async function saveChannel() {
   try {
     me = await api('/api/me/channel', { method: 'PUT', body: JSON.stringify({ title: document.getElementById('title').value, category: document.getElementById('category').value, memberPrice: +document.getElementById('memberPrice').value, memberLink: document.getElementById('memberLink').value, memberOnlyChat: document.getElementById('memberOnlyChat').checked,
       displayName:document.getElementById('displayName').value,bio:document.getElementById('bio').value,socialLinks:document.getElementById('socialLinks').value,
-      donationLink:document.getElementById('donationLink').value,paymentMethods:parsePaymentMethods(document.getElementById('paymentMethods').value),nextLiveAt:document.getElementById('nextLiveAt').value,nextLiveTitle:document.getElementById('nextLiveTitle').value,
+      donationLink:document.getElementById('donationLink').value,paymentMethods:parsePaymentMethods(document.getElementById('paymentMethods').value),email:document.getElementById('email').value,customEmotes:document.getElementById('customEmotes').value,membershipTiers:document.getElementById('membershipTiers').value,raidTarget:document.getElementById('raidTarget').value,nextLiveAt:document.getElementById('nextLiveAt').value,nextLiveTitle:document.getElementById('nextLiveTitle').value,
       moderators:document.getElementById('moderators').value,bannedWords:document.getElementById('bannedWords').value,slowMode:+document.getElementById('slowMode').value,antiBot:document.getElementById('antiBot').checked,
       avatarData,bannerData,qrisData }) });
     document.getElementById('err').style.color = 'var(--green)';
