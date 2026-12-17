@@ -110,7 +110,8 @@ async function channelPage(name) {
   let hls = null;
   const tryPlay = () => {
     if (window.Hls && Hls.isSupported()) {
-      hls = new Hls({ liveSyncDurationCount: 3 });
+      const HlsP2P = window.p2pml && p2pml.hlsjs && p2pml.hlsjs.HlsJsP2PEngine ? p2pml.hlsjs.HlsJsP2PEngine.injectMixin(Hls) : Hls;
+      hls = new HlsP2P({ liveSyncDurationCount: 3 });
       hls.loadSource(c.hls); hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
     } else { video.src = c.hls; video.play().catch(() => {}); }
