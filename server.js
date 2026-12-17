@@ -11,6 +11,7 @@ const NodeMediaServer = require('node-media-server');
 const WEB_PORT = +(process.env.WEB_PORT || process.env.PORT || 8080);
 const RTMP_PORT = +(process.env.RTMP_PORT || 1935);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const CDN_BASE = (process.env.CDN_BASE_URL || '').replace(/\/$/, '');
 const PUBLIC_RTMP = process.env.PUBLIC_RTMP_URL || `rtmp://localhost:${RTMP_PORT}/live`;
 const HLS_DIR = path.join(DATA_DIR, 'hls');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -68,7 +69,7 @@ function startHls(user) {
     '-c', 'copy',
     '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
     '-hls_flags', 'delete_segments+independent_segments',
-    '-hls_segment_filename', path.join(dir, 'seg%05d.ts'),
+    '-hls_segment_filename', path.join(dir, 'seg' + Date.now() + '-%05d.ts'),
     path.join(dir, 'index.m3u8'),
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   ff.stderr.on('data', (d) => process.stderr.write(`[ffmpeg ${user.username}] ${d}`));
@@ -214,7 +215,7 @@ function publicChannel(u, me) {
     viewers: viewers(u.username),
     followers: db.follows.filter((f) => f.channel === u.username).length,
     following: me ? db.follows.some((f) => f.channel === u.username && f.user === me.username) : false,
-    hls: `/hls/${u.username}/index.m3u8`,
+    hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
   };
 }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
@@ -292,7 +293,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/hls/')) {
       const file = path.join(HLS_DIR, p.slice(5));
       if (!file.startsWith(HLS_DIR) || !fs.existsSync(file)) return send(res, 404, { error: 'No stream.' });
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': file.endsWith('.ts') ? 'public, max-age=31536000, immutable' : 'no-store', 'Access-Control-Allow-Origin': '*' });
       return fs.createReadStream(file).pipe(res);
     }
     // statis + SPA fallback
