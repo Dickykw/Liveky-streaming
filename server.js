@@ -295,7 +295,7 @@ const server = http.createServer(async (req, res) => {
       const { title, category, memberPrice, memberLink, memberOnlyChat } = await readBody(req);
       if (title != null) me.title = String(title).slice(0, 120) || me.title;
       if (category != null && CATEGORIES.includes(category)) me.category = category;
-      if (memberPrice != null) me.memberPrice = Math.max(0, Math.min(10000000, +memberPrice || 0));
+      if (memberPrice != null) me.memberPrice = +memberPrice > 0 ? Math.max(10000, Math.min(1000000, Math.round(+memberPrice))) : 0;
       if (memberLink != null) me.memberLink = /^https:\/\//.test(String(memberLink)) ? String(memberLink).slice(0, 300) : '';
       if (memberOnlyChat != null) me.memberOnlyChat = !!memberOnlyChat;
       saveDb();
