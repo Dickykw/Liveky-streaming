@@ -26,7 +26,7 @@ const CATEGORIES = ['Just Chatting', 'IRL', 'GTA V', 'Free Fire', 'Mobile Legend
 let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [] };
 if (fs.existsSync(DB_FILE)) { try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* mulai anyar */ } }
 for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation']) if (!Array.isArray(db[k])) db[k] = [];
-for (const u of db.users) { u.moderators ||= []; u.bannedWords ||= ''; u.slowMode ||= 0; u.views ||= 0; u.peakViewers ||= 0; u.totalLiveSec ||= 0; }
+for (const u of db.users) { u.moderators ||= []; u.bannedWords ||= ''; u.slowMode ||= 0; if (u.antiBot == null) u.antiBot = true; u.views ||= 0; u.peakViewers ||= 0; u.totalLiveSec ||= 0; }
 if (db.users.length && !db.users.some((u) => u.isAdmin)) db.users.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))[0].isAdmin = true;
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || '').toLowerCase();
 const isAdmin = (u) => !!u && (!!u.isAdmin || (ADMIN_USERNAME && u.username === ADMIN_USERNAME));
@@ -65,6 +65,15 @@ function sessionUser(req) {
   const s = db.sessions.find((x) => x.tokenHash === th && x.exp > Date.now());
   return s ? userByName(s.username) : null;
 }
+
+const rateHits = new Map();
+function rateLimited(key, limit, windowMs) {
+  const now = Date.now();
+  const arr = (rateHits.get(key) || []).filter((x) => now - x < windowMs);
+  arr.push(now); rateHits.set(key, arr);
+  return arr.length > limit;
+}
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
 // ---------- status live + ffmpeg HLS passthrough ----------
 const live = new Map(); // username -> { startedAt, ffmpeg }
@@ -290,6 +299,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleOAuth(req, res, url, p)) return;
     if (p === '/api/auth/providers') return send(res, 200, { providers: Object.fromEntries(Object.entries(PROVIDERS).map(([k, v]) => [k, !!(v.id && v.secret)])) });
     if (p === '/api/register' && req.method === 'POST') {
+      if (rateLimited('register:' + clientIp(req), 5, 3600000)) return send(res, 429, { error: 'Too many registrations. Try again later.' });
       const { username, password } = await readBody(req);
       const name = String(username || '').trim().toLowerCase();
       if (!/^[a-z0-9_]{3,24}$/.test(name)) return send(res, 400, { error: 'Username must be 3-24 characters: lowercase letters, numbers, underscore.' });
@@ -303,6 +313,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { ok: true, username: name });
     }
     if (p === '/api/login' && req.method === 'POST') {
+      if (rateLimited('login:' + clientIp(req), 20, 600000)) return send(res, 429, { error: 'Too many login attempts. Try again later.' });
       const { username, password } = await readBody(req);
       const user = userByName(String(username || '').trim().toLowerCase());
       if (!user || !checkPassword(String(password || ''), user)) return send(res, 401, { error: 'Wrong username or password.' });
@@ -315,7 +326,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/me') {
       if (!me) return send(res, 200, { user: null });
-      return send(res, 200, { user: { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, totalLiveSec: me.totalLiveSec || 0, unread: db.notifications.filter((n) => n.user === me.username && !n.read).length } });
+      return send(res, 200, { user: { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, antiBot: me.antiBot !== false, totalLiveSec: me.totalLiveSec || 0, unread: db.notifications.filter((n) => n.user === me.username && !n.read).length } });
     }
     if (p === '/api/categories') return send(res, 200, { categories: CATEGORIES });
     if (p === '/api/channels') {
@@ -371,6 +382,7 @@ const server = http.createServer(async (req, res) => {
       for (const [k, max] of [['displayName',40],['bio',500],['socialLinks',500],['nextLiveTitle',120],['bannedWords',500]]) if (body[k] != null) me[k] = String(body[k]).slice(0, max);
       if (body.donationLink != null) me.donationLink = cleanUrl(body.donationLink);
       if (body.nextLiveAt != null) me.nextLiveAt = String(body.nextLiveAt).slice(0, 40);
+      if (body.antiBot != null) me.antiBot = !!body.antiBot;
       if (body.slowMode != null) me.slowMode = Math.max(0, Math.min(120, +body.slowMode || 0));
       if (body.moderators != null) me.moderators = String(body.moderators).split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9_]{3,24}$/.test(x)).slice(0, 50);
       for (const kind of ['avatar', 'banner']) {
@@ -385,7 +397,7 @@ const server = http.createServer(async (req, res) => {
         } else if (body[kind] != null) me[kind] = cleanUrl(body[kind]);
       }
       saveDb();
-      return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, totalLiveSec: me.totalLiveSec || 0 });
+      return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, antiBot: me.antiBot !== false, totalLiveSec: me.totalLiveSec || 0 });
     }
 
     if (p === '/api/notifications' && req.method === 'GET') {
@@ -566,6 +578,21 @@ wss.on('connection', (ws, req) => {
     if (me.suspended) return ws.send(JSON.stringify({ type: 'error', error: 'Account suspended.' }));
     if (!isMod && db.moderation.some((x) => x.channel === channel && x.user === me.username && (x.type === 'ban' || (x.type === 'timeout' && x.until > Date.now())))) return ws.send(JSON.stringify({ type: 'error', error: 'You are muted in this chat.' }));
     if (!isMod && owner.slowMode && ws.lastChatAt && Date.now() - ws.lastChatAt < owner.slowMode * 1000) return ws.send(JSON.stringify({ type: 'error', error: 'Slow mode is on.' }));
+    if (!isMod && owner.antiBot !== false) {
+      const now = Date.now();
+      ws.chatTimes = (ws.chatTimes || []).filter((x) => now - x < 10000); ws.chatTimes.push(now);
+      ws.chatTexts = (ws.chatTexts || []).slice(-4); ws.chatTexts.push(rawText.toLowerCase());
+      const duplicate = ws.chatTexts.filter((x) => x === rawText.toLowerCase()).length >= 3;
+      const linkSpam = /(https?:\/\/|www\.|\.com|\.net|\.xyz|t\.me\/|wa\.me\/)/i.test(rawText) && !isMember;
+      const shoutSpam = rawText.length > 30 && rawText.replace(/[^A-Z]/g, '').length / Math.max(1, rawText.replace(/[^A-Za-z]/g, '').length) > 0.85;
+      if (ws.chatTimes.length > 6 || duplicate) {
+        db.moderation.push({ channel, user: me.username, type: 'timeout', until: now + 5 * 60000, reason: 'auto-bot-spam' }); saveDb();
+        broadcast(channel, { type: 'chat', from: 'system', text: `${me.username} timeout 5 menit (anti-bot)`, at: now });
+        return ws.send(JSON.stringify({ type: 'error', error: 'Anti-bot: chat spam detected. Timeout 5 minutes.' }));
+      }
+      if (linkSpam) return ws.send(JSON.stringify({ type: 'error', error: 'Anti-bot: links are blocked for non-members.' }));
+      if (shoutSpam) return ws.send(JSON.stringify({ type: 'error', error: 'Anti-bot: too many capital letters.' }));
+    }
     const banned = String(owner.bannedWords || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
     if (!isMod && banned.some((w) => rawText.toLowerCase().includes(w))) return ws.send(JSON.stringify({ type: 'error', error: 'Message blocked by chat filter.' }));
     if (owner && owner.memberOnlyChat && !isMember) return ws.send(JSON.stringify({ type: 'error', error: 'member-only' }));
