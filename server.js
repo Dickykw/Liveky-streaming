@@ -32,6 +32,10 @@ const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || '').toLowerCase();
 const isAdmin = (u) => !!u && (!!u.isAdmin || (ADMIN_USERNAME && u.username === ADMIN_USERNAME));
 const activeMember = (channel, username) => db.memberships.some((m) => m.channel === channel && m.user === username && m.status !== 'pending' && (!m.expiresAt || m.expiresAt > Date.now()));
 db.settings ||= {};
+const cleanPaymentMethods = (v) => Array.isArray(v) ? v.slice(0, 12).map((m) => ({
+  type: ['DANA','ShopeePay','GoPay','OVO','Bank','QRIS','Saweria','Trakteer','Lainnya'].includes(m.type) ? m.type : 'Lainnya',
+  number: String(m.number || '').slice(0, 40), name: String(m.name || '').slice(0, 80), link: cleanUrl(m.link),
+})).filter((m) => m.number || m.link) : [];
 const cleanUrl = (v) => /^https:\/\//.test(String(v || '')) ? String(v).slice(0, 500) : '';
 let saveTimer = null;
 function saveDb() {
@@ -285,7 +289,7 @@ function publicChannel(u, me) {
     memberPrice: u.memberPrice || 0, memberLink: u.memberLink || '', memberOnlyChat: !!u.memberOnlyChat,
     hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
     displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
-    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
+    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
     nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
     promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
     isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
@@ -391,6 +395,7 @@ const server = http.createServer(async (req, res) => {
       if (memberOnlyChat != null) me.memberOnlyChat = !!memberOnlyChat;
       for (const [k, max] of [['displayName',40],['bio',500],['socialLinks',500],['nextLiveTitle',120],['bannedWords',500]]) if (body[k] != null) me[k] = String(body[k]).slice(0, max);
       if (body.donationLink != null) me.donationLink = cleanUrl(body.donationLink);
+      if (body.paymentMethods != null) me.paymentMethods = cleanPaymentMethods(body.paymentMethods);
       if (body.nextLiveAt != null) me.nextLiveAt = String(body.nextLiveAt).slice(0, 40);
       if (body.antiBot != null) me.antiBot = !!body.antiBot;
       if (body.slowMode != null) me.slowMode = Math.max(0, Math.min(120, +body.slowMode || 0));
@@ -512,11 +517,11 @@ const server = http.createServer(async (req, res) => {
       const days = [1,3,7,30].includes(+body.days) ? +body.days : 7;
       const rec = { id: crypto.randomBytes(6).toString('hex'), channel: me.username, days, price: packages[days], status: 'pending', at: Date.now() };
       db.promotions.unshift(rec); saveDb();
-      return send(res, 201, { ok: true, promotion: rec, paymentLink: db.settings.promotionPaymentLink || '' });
+      return send(res, 201, { ok: true, promotion: rec, paymentLink: db.settings.promotionPaymentLink || '', paymentMethods: db.settings.paymentMethods || [] });
     }
     if (p === '/api/me/promotion' && req.method === 'GET') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
-      return send(res, 200, { promotions: db.promotions.filter((x) => x.channel === me.username).slice(0, 20), paymentLink: db.settings.promotionPaymentLink || '', promotedUntil: me.promotedUntil || null });
+      return send(res, 200, { promotions: db.promotions.filter((x) => x.channel === me.username).slice(0, 20), paymentLink: db.settings.promotionPaymentLink || '', paymentMethods: db.settings.paymentMethods || [], promotedUntil: me.promotedUntil || null });
     }
     if (p === '/api/admin' && req.method === 'GET') {
       if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
@@ -545,6 +550,7 @@ const server = http.createServer(async (req, res) => {
       if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
       const body = await readBody(req);
       if (body.promotionPaymentLink != null) db.settings.promotionPaymentLink = cleanUrl(body.promotionPaymentLink);
+      if (body.paymentMethods != null) db.settings.paymentMethods = cleanPaymentMethods(body.paymentMethods);
       saveDb(); return send(res, 200, { ok: true, settings: db.settings });
     }
     const promoMatch = /^\/api\/admin\/promotions\/([a-z0-9]+)\/(approve|reject)$/.exec(p);
