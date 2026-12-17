@@ -357,6 +357,7 @@ async function dashboard() {
         <button data-tab="profil" onclick="dashTab('profil')">Profil</button>
         <button data-tab="moderasi" onclick="dashTab('moderasi')">Moderasi</button>
       </div>
+      <p><button class="btn-green" onclick="saveChannel()">Simpan Perubahan</button> <button class="btn-dark" onclick="go('#/studio')">🔴 Stream Manager</button></p>
       <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
       <label>${t('liveTitle')}</label><input id="title" value="${esc(me.title)}">
       <label>${t('category')}</label>
