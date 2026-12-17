@@ -303,7 +303,7 @@ function publicChannel(u, me) {
     memberPrice: u.memberPrice || 0, memberLink: u.memberLink || '', memberOnlyChat: !!u.memberOnlyChat,
     hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
     displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
-    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], qrisImage: u.qrisImage || '', customEmotes: u.customEmotes || [], membershipTiers: u.membershipTiers || [], raidTarget: u.raidTarget || '', emailVerified: !!u.emailVerified, thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
+    socialLinks: u.socialLinks || '', socials: u.socials || {}, donationLinks: u.donationLinks || {}, donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], qrisImage: u.qrisImage || '', customEmotes: u.customEmotes || [], membershipTiers: u.membershipTiers || [], raidTarget: u.raidTarget || '', emailVerified: !!u.emailVerified, thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
     nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
     promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
     isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
@@ -409,6 +409,8 @@ const server = http.createServer(async (req, res) => {
       if (memberOnlyChat != null) me.memberOnlyChat = !!memberOnlyChat;
       for (const [k, max] of [['displayName',40],['bio',500],['socialLinks',500],['nextLiveTitle',120],['bannedWords',500]]) if (body[k] != null) me[k] = String(body[k]).slice(0, max);
       if (body.donationLink != null) me.donationLink = cleanUrl(body.donationLink);
+      if (body.socials && typeof body.socials === 'object') { me.socials = {}; for (const k of ['youtube','x','tiktok','facebook','instagram']) me.socials[k] = cleanUrl(body.socials[k] || ''); }
+      if (body.donationLinks && typeof body.donationLinks === 'object') { me.donationLinks = {}; for (const k of ['saweria','trakteer','bagibagi','sociabuzz','qris']) me.donationLinks[k] = cleanUrl(body.donationLinks[k] || ''); }
       if (body.paymentMethods != null) me.paymentMethods = cleanPaymentMethods(body.paymentMethods);
       if (body.customEmotes != null) me.customEmotes = String(body.customEmotes).split(',').map((x)=>x.trim().slice(0,24)).filter(Boolean).slice(0,30);
       if (body.membershipTiers != null) me.membershipTiers = String(body.membershipTiers).split('\n').map((line)=>{const [name,price]=line.split('|').map((x)=>(x||'').trim());return{name:(name||'').slice(0,40),price:Math.max(0,Math.round(+price||0))};}).filter((x)=>x.name).slice(0,5);

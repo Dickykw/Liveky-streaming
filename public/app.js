@@ -147,7 +147,8 @@ async function channelPage(name) {
         </div>
         <p class="muted" id="liveState">${c.live ? t('live') : t('offline')}</p>
         ${c.bio ? `<p>${esc(c.bio)}</p>` : ''}
-        ${c.socialLinks ? `<p class="muted">${esc(c.socialLinks)}</p>` : ''}
+        <p>${[['youtube','YouTube'],['x','X'],['tiktok','TikTok'],['facebook','Facebook'],['instagram','Instagram']].filter(([k])=>c.socials?.[k]).map(([k,n])=>`<a class="tag" href="${esc(c.socials[k])}" target="_blank" rel="noopener">${n}</a>`).join(' ')}
+        ${[['saweria','Saweria'],['trakteer','Trakteer'],['bagibagi','BagiBagi'],['sociabuzz','Sociabuzz'],['qris','QRIS']].filter(([k])=>c.donationLinks?.[k]).map(([k,n])=>`<a class="tag" href="${esc(c.donationLinks[k])}" target="_blank" rel="noopener">Donasi ${n}</a>`).join(' ')}</p>
         ${c.raidTarget ? `<p class="muted">Raid/host: <a href="#/channel/${esc(c.raidTarget)}">@${esc(c.raidTarget)}</a></p>` : ''}
         <div id="pollBox"></div>
         ${(c.paymentMethods || []).length ? `<p class="muted">Pembayaran: ${c.paymentMethods.map((m)=>esc(m.type)).join(' · ')}</p>` : ''}
@@ -352,7 +353,7 @@ let avatarData = '', bannerData = '';
 function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d;}; img.src=URL.createObjectURL(f); }
 function dashTab(name){
   document.querySelectorAll('.dashTabs button').forEach((b)=>b.classList.toggle('on',b.dataset.tab===name));
-  const map={ringkasan:['Analytics','Statistik','Pending','Menunggu'],pendapatan:['Promosi','Pencairan','Alert'],profil:['Profil streamer','Keamanan'],moderasi:['Moderasi','Polling']};
+  const map={ringkasan:['Analytics','Statistik','Pending','Menunggu'],pendapatan:['Promosi','Pencairan','Alert'],profil:['Profil streamer','Link Sosial Media','Link Donasi','Keamanan'],moderasi:['Moderasi','Polling']};
   const keys=map[name]||[];
   document.querySelectorAll('.panel h3').forEach((h)=>{
     let show=name==='semua'||keys.some((k)=>h.textContent.includes(k));
@@ -375,20 +376,30 @@ async function dashboard() {
       </div>
       <p><button class="btn-green" onclick="saveChannel()">Simpan Perubahan</button> <button class="btn-dark" onclick="go('#/studio')">Stream Manager</button></p>
       <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
-      <label>${t('liveTitle')}</label><input id="title" value="${esc(me.title)}">
-      <label>${t('category')}</label>
-      <select id="category">${categories.map((c) => `<option ${c === me.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <h3>${t('profile')}</h3>
       <label>${t('displayName')}</label><input id="displayName" value="${esc(me.displayName || '')}">
       <label>${t('bio')}</label><textarea id="bio" rows="3" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(me.bio || '')}</textarea>
       <label>${t('avatar')}</label><input type="file" accept="image/*" onchange="readImage(this,'avatar')">
       <label>${t('banner')}</label><input type="file" accept="image/*" onchange="readImage(this,'banner')">
-      <label>${t('socialLinks')}</label><input id="socialLinks" value="${esc(me.socialLinks || '')}" placeholder="Instagram / TikTok / YouTube">
+      <h3>Link Sosial Media</h3>
+      <label>YouTube</label><input id="socialYoutube" value="${esc(me.socials?.youtube || '')}" placeholder="https://youtube.com/@...">
+      <label>X / Twitter</label><input id="socialX" value="${esc(me.socials?.x || '')}" placeholder="https://x.com/...">
+      <label>TikTok</label><input id="socialTiktok" value="${esc(me.socials?.tiktok || '')}" placeholder="https://tiktok.com/@...">
+      <label>Facebook</label><input id="socialFacebook" value="${esc(me.socials?.facebook || '')}" placeholder="https://facebook.com/...">
+      <label>Instagram</label><input id="socialInstagram" value="${esc(me.socials?.instagram || '')}" placeholder="https://instagram.com/...">
+      <input id="socialLinks" type="hidden" value="${esc(me.socialLinks || '')}">
       <label>Metode pembayaran membership/donasi (satu baris satu metode)</label>
       <textarea id="paymentMethods" rows="5" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px" placeholder="DANA | 08xxxxxxxxxx | Nama&#10;ShopeePay | 08xxxxxxxxxx | Nama&#10;GoPay | 08xxxxxxxxxx | Nama&#10;Bank BCA | 1234567890 | Nama&#10;QRIS | | Nama | https://link-qris">${esc(paymentMethodsText(me.paymentMethods))}</textarea>
       <p class="muted">Pilihan: DANA, ShopeePay, GoPay, OVO, Bank, QRIS, Saweria, Trakteer. Nomor yang ditulis akan tampil ke pembayar.</p>
       <label>Gambar QRIS</label><input type="file" accept="image/*" onchange="readQris(this)">
-      <label>${t('donationLink')}</label><input id="donationLink" value="${esc(me.donationLink || '')}" placeholder="https://saweria.co/...">
+      <h3>Link Donasi</h3>
+      <label>Saweria</label><input id="donateSaweria" value="${esc(me.donationLinks?.saweria || '')}" placeholder="https://saweria.co/...">
+      <label>Trakteer</label><input id="donateTrakteer" value="${esc(me.donationLinks?.trakteer || '')}" placeholder="https://trakteer.id/...">
+      <label>BagiBagi</label><input id="donateBagibagi" value="${esc(me.donationLinks?.bagibagi || '')}" placeholder="https://bagibagi.co/...">
+      <label>Sociabuzz</label><input id="donateSociabuzz" value="${esc(me.donationLinks?.sociabuzz || '')}" placeholder="https://sociabuzz.com/...">
+      <label>QRIS / Link Lainnya</label><input id="donateQris" value="${esc(me.donationLinks?.qris || '')}" placeholder="https://...">
+      <input id="donationLink" type="hidden" value="${esc(me.donationLink || '')}">
+      <p style="margin-top:16px"><button class="btn-green" onclick="saveChannel()">Simpan Profil</button></p>
       <label>${t('schedule')}</label><input id="nextLiveAt" type="datetime-local" value="${esc((me.nextLiveAt || '').slice(0,16))}">
       <label>${t('scheduleTitle')}</label><input id="nextLiveTitle" value="${esc(me.nextLiveTitle || '')}">
       <h3>${t('moderation')}</h3>
@@ -445,7 +456,9 @@ async function saveChannel() {
   try {
     me = await api('/api/me/channel', { method: 'PUT', body: JSON.stringify({ title: document.getElementById('title').value, category: document.getElementById('category').value, memberPrice: +document.getElementById('memberPrice').value, memberLink: document.getElementById('memberLink').value, memberOnlyChat: document.getElementById('memberOnlyChat').checked,
       displayName:document.getElementById('displayName').value,bio:document.getElementById('bio').value,socialLinks:document.getElementById('socialLinks').value,
-      donationLink:document.getElementById('donationLink').value,paymentMethods:parsePaymentMethods(document.getElementById('paymentMethods').value),email:document.getElementById('email').value,customEmotes:document.getElementById('customEmotes').value,membershipTiers:document.getElementById('membershipTiers').value,raidTarget:document.getElementById('raidTarget').value,nextLiveAt:document.getElementById('nextLiveAt').value,nextLiveTitle:document.getElementById('nextLiveTitle').value,
+      donationLink:document.getElementById('donationLink').value,
+      socials:{youtube:document.getElementById('socialYoutube').value,x:document.getElementById('socialX').value,tiktok:document.getElementById('socialTiktok').value,facebook:document.getElementById('socialFacebook').value,instagram:document.getElementById('socialInstagram').value},
+      donationLinks:{saweria:document.getElementById('donateSaweria').value,trakteer:document.getElementById('donateTrakteer').value,bagibagi:document.getElementById('donateBagibagi').value,sociabuzz:document.getElementById('donateSociabuzz').value,qris:document.getElementById('donateQris').value},paymentMethods:parsePaymentMethods(document.getElementById('paymentMethods').value),email:document.getElementById('email').value,customEmotes:document.getElementById('customEmotes').value,membershipTiers:document.getElementById('membershipTiers').value,raidTarget:document.getElementById('raidTarget').value,nextLiveAt:document.getElementById('nextLiveAt').value,nextLiveTitle:document.getElementById('nextLiveTitle').value,
       moderators:document.getElementById('moderators').value,bannedWords:document.getElementById('bannedWords').value,slowMode:+document.getElementById('slowMode').value,antiBot:document.getElementById('antiBot').checked,
       avatarData,bannerData,qrisData }) });
     document.getElementById('err').style.color = 'var(--green)';
