@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liveky Streaming</title>
+<style>
+:root{--bg:#0b0e11;--card:#161b20;--line:#232a31;--text:#eef2f4;--muted:#93a1ab;--green:#53fc18;--green-d:#0e2a05}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+header{position:sticky;top:0;background:#0b0e11ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;z-index:5}
+.logo{font-weight:900;font-size:20px;letter-spacing:.5px}.logo b{color:var(--green)}
+header .sp{flex:1}button{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;font-weight:700;font-size:14px}
+.btn-green{background:var(--green);color:var(--green-d)}.btn-dark{background:var(--card);color:var(--text);border:1px solid var(--line)}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}.cats button{white-space:nowrap;background:var(--card);color:var(--text);border:1px solid var(--line)}
+.cats button.on{background:var(--green);color:var(--green-d);border-color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+.thumb{aspect-ratio:16/9;background:linear-gradient(135deg,#1b242c,#10161b);display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;color:#2c3944;position:relative}
+.badge{position:absolute;top:8px;left:8px;background:#e91916;color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:5px}
+.viewers{position:absolute;bottom:8px;left:8px;background:#000a;font-size:12px;padding:3px 7px;border-radius:5px}
+.card .body{padding:11px}.card h3{margin:0 0 4px;font-size:15px}.muted{color:var(--muted);font-size:13px}
+.tag{color:var(--green);font-size:12px;font-weight:700}
+.watch{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:900px){.watch{grid-template-columns:1fr 340px}}
+video{width:100%;background:#000;border-radius:12px;aspect-ratio:16/9}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;height:480px}
+.chat .msgs{flex:1;overflow-y:auto;padding:11px;font-size:14px}.chat .msgs div{margin-bottom:7px;word-wrap:break-word}
+.chat .from{color:var(--green);font-weight:700}
+.chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+input,select{width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px}
+label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:520px;margin:20px auto}
+.err{color:#ff6b6b;font-size:14px;min-height:18px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+code{background:#0f1418;border:1px solid var(--line);border-radius:6px;padding:3px 7px;word-break:break-all}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" onclick="go('#/')" style="cursor:pointer">LIVE<b>KY</b></div>
+  <div class="sp"></div>
+  <span id="who" class="muted"></span>
+  <button class="btn-dark hidden" id="btnDash" onclick="go('#/dashboard')">Dashboard</button>
+  <button class="btn-green" id="btnAuth" onclick="go('#/login')">Masuk</button>
+  <button class="btn-dark hidden" id="btnOut" onclick="logout()">Keluar</button>
+</header>
+<main id="app"></main>
+<script src="/hls.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

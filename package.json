@@ -1,0 +1,17 @@
+{
+  "name": "liveky-platform",
+  "version": "0.1.0",
+  "description": "Liveky Streaming — platform multi-streamer entheng",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "hls.js": "^1.7.5",
+    "node-media-server": "^4.4.6",
+    "ws": "^8.23.3"
+  }
+}
