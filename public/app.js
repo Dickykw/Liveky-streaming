@@ -11,6 +11,19 @@ function applyLang(){const sel=document.getElementById('langSel');if(sel)sel.val
 let me = null, ws = null, hlsTimer = null;
 const ICONS={user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',live:'<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/>',dash:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',shield:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',doc:'<path d="M6 2h9l5 5v15H6zM14 2v6h6"/>',clip:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 19M8.5 16.5 20 5"/>',flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"/>'};
 const icon=(n)=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px">${ICONS[n]||''}</svg>`;
+function modalPrompt(title,label='',value=''){
+  return new Promise((resolve)=>{
+    const back=document.createElement('div');back.className='modalBack';
+    back.innerHTML=`<div class="modalCard"><h3>${esc(title)}</h3><p>${esc(label)}</p><input id="modalInput" value="${esc(value)}" style="width:100%"><p style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button class="btn-dark" id="modalCancel">Batal</button><button class="btn-green" id="modalOk">Oke</button></p></div>`;
+    document.body.appendChild(back); const input=back.querySelector('#modalInput'); input.focus();
+    const done=(v)=>{back.remove();resolve(v);};
+    back.querySelector('#modalCancel').onclick=()=>done(null);
+    back.querySelector('#modalOk').onclick=()=>done(input.value);
+    input.onkeydown=(e)=>{if(e.key==='Enter')done(input.value); if(e.key==='Escape')done(null);};
+    back.onclick=(e)=>{if(e.target===back)done(null);};
+  });
+}
+function toast(msg){ const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2600); }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const go = (h) => { location.hash = h; };
 async function api(path, opts = {}) {
@@ -234,31 +247,31 @@ async function loadMedia(name) {
 }
 async function makeClip(name) {
   if (!me) return go('#/login');
-  const title = prompt(t('clip') + ' (30s)', ''); if (title === null) return;
-  try { await api(`/api/channels/${name}/clip`, {method:'POST', body:JSON.stringify({title, duration:30})}); alert(t('saved')); loadPoll(name);
+  const title = await modalPrompt(t('clip') + ' (30s)', 'Judul klip', ''); if (title === null) return;
+  try { await api(`/api/channels/${name}/clip`, {method:'POST', body:JSON.stringify({title, duration:30})}); toast(t('saved')); loadPoll(name);
   loadMedia(name); }
   catch(e){ alert(e.message); }
 }
 async function clipVod(id) {
   if (!me) return go('#/login');
-  const start = prompt('Start second / Detik mulai', '0'); if (start === null) return;
-  const title = prompt(t('clip'), ''); if (title === null) return;
-  try { await api('/api/media/clip', {method:'POST', body:JSON.stringify({vodId:id,start:+start,duration:30,title})}); alert(t('saved')); route(); }
+  const start = await modalPrompt('Buat Klip', 'Detik mulai', '0'); if (start === null) return;
+  const title = await modalPrompt(t('clip'), 'Judul klip', ''); if (title === null) return;
+  try { await api('/api/media/clip', {method:'POST', body:JSON.stringify({vodId:id,start:+start,duration:30,title})}); toast(t('saved')); route(); }
   catch(e){ alert(e.message); }
 }
 async function donate(name, link) {
   if (!me) return go('#/login');
   showPaymentMethods(t('donate'), window.currentChannel?.paymentMethods, link, window.currentChannel?.qrisImage); if (link) window.open(link, '_blank');
-  const amount = prompt(t('donate') + ' Rp', '10000'); if (!amount) return;
-  const message = prompt('Message / Pesan', '') || '';
-  const mediaUrl = prompt('Link gambar/video donasi (opsional, tampil blur maks 5 detik)', '') || '';
-  try { await api(`/api/channels/${name}/donate`, {method:'POST', body:JSON.stringify({amount:+amount,message,mediaUrl})}); alert(t('pending')); }
+  const amount = await modalPrompt(t('donate'), 'Jumlah Rp', '10000'); if (!amount) return;
+  const message = await modalPrompt('Donasi', 'Pesan', '') || '';
+  const mediaUrl = await modalPrompt('Donasi', 'Link gambar/video opsional, tampil blur maks 5 detik', '') || '';
+  try { await api(`/api/channels/${name}/donate`, {method:'POST', body:JSON.stringify({amount:+amount,message,mediaUrl})}); toast(t('pending')); }
   catch(e){ alert(e.message); }
 }
 async function reportChannel(name) {
   if (!me) return go('#/login');
-  const reason = prompt(t('report'), ''); if (!reason) return;
-  try { await api(`/api/channels/${name}/report`, {method:'POST', body:JSON.stringify({reason})}); alert(t('saved')); }
+  const reason = await modalPrompt(t('report'), 'Alasan laporan', ''); if (!reason) return;
+  try { await api(`/api/channels/${name}/report`, {method:'POST', body:JSON.stringify({reason})}); toast(t('saved')); }
   catch(e){ alert(e.message); }
 }
 async function notificationsPage() {
@@ -309,7 +322,7 @@ async function adminPage() {
 }
 async function createAd(){ await api('/api/admin/ads',{method:'POST',body:JSON.stringify({title:document.getElementById('adTitle').value,imageUrl:document.getElementById('adImage').value,linkUrl:document.getElementById('adLink').value,placement:document.getElementById('adPlacement').value,price:+document.getElementById('adPrice').value,days:+document.getElementById('adDays').value})}); adminPage(); }
 async function adAction(id,action){ await api(`/api/admin/ads/${id}/${action}`,{method:'POST'}); adminPage(); }
-async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value),qrisData,platformFeePct:+document.getElementById('platformFeePct').value})}); alert(t('saved')); }
+async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value),qrisData,platformFeePct:+document.getElementById('platformFeePct').value})}); toast(t('saved')); }
 async function promoAction(id,action){ await api(`/api/admin/promotions/${id}/${action}`,{method:'POST'}); adminPage(); }
 async function makeBackup(){ const d=await api('/api/admin/backup',{method:'POST'}); alert('Backup '+d.file); }
 async function creditStreamer(){ await api('/api/admin/credit',{method:'POST',body:JSON.stringify({username:document.getElementById('creditUser').value,amount:+document.getElementById('creditAmount').value})}); adminPage(); }
@@ -424,9 +437,9 @@ async function dashboard() {
     </div>`;
 }
 async function setup2fa(){ const d=await api('/api/me/2fa/setup',{method:'POST'}); document.getElementById('twofaBox').textContent='Secret 2FA: '+d.secret+' | '+d.otpauth; }
-async function createPoll(){ await api('/api/channels/'+encodeURIComponent(me.username)+'/poll',{method:'POST',body:JSON.stringify({question:document.getElementById('pollQuestion').value,options:document.getElementById('pollOptions').value.split(',')})}); alert('Polling aktif'); }
-async function requestPayout(){ await api('/api/me/payout',{method:'POST',body:JSON.stringify({amount:+document.getElementById('payoutAmount').value})}); alert('Pending'); dashboard(); }
-async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink, d.qrisImage); alert('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
+async function createPoll(){ await api('/api/channels/'+encodeURIComponent(me.username)+'/poll',{method:'POST',body:JSON.stringify({question:document.getElementById('pollQuestion').value,options:document.getElementById('pollOptions').value.split(',')})}); toast('Polling aktif'); }
+async function requestPayout(){ await api('/api/me/payout',{method:'POST',body:JSON.stringify({amount:+document.getElementById('payoutAmount').value})}); toast('Pending'); dashboard(); }
+async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink, d.qrisImage); toast('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
 async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
 async function saveChannel() {
   try {
