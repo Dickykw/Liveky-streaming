@@ -150,7 +150,7 @@ async function channelPage(name) {
     if (m.type === 'history') { box.innerHTML = m.messages.map(chatLine).join(''); box.scrollTop = box.scrollHeight; }
     if (m.type === 'chat') { box.insertAdjacentHTML('beforeend', chatLine(m)); box.scrollTop = box.scrollHeight; }
     if (m.type === 'error') alert(m.error === 'member-only' ? t('memberOnlyMsg') : m.error);
-    if (m.type === 'donation') { const a=document.getElementById('alertBox'); a.textContent=`💸 ${m.from} ${t('donate')} Rp${Number(m.amount||0).toLocaleString('id-ID')} ${m.message||''}`; a.classList.remove('hidden'); setTimeout(()=>a.classList.add('hidden'),8000); box.insertAdjacentHTML('beforeend',`<div><span class="from">💸 ${esc(m.from)}:</span> Rp${Number(m.amount||0).toLocaleString('id-ID')} ${esc(m.message||'')}</div>`); }
+    if (m.type === 'donation') { const a=document.getElementById('alertBox'); a.textContent=`💸 ${m.from} ${t('donate')} Rp${Number(m.amount||0).toLocaleString('id-ID')} ${m.message||''}`; if(m.mediaUrl)a.innerHTML += `<div style="margin-top:8px"><img src="${esc(m.mediaUrl)}" style="max-width:100%;max-height:220px;filter:blur(18px);border-radius:10px"></div>`; a.classList.remove('hidden'); setTimeout(()=>a.classList.add('hidden'),5000); box.insertAdjacentHTML('beforeend',`<div><span class="from">💸 ${esc(m.from)}:</span> Rp${Number(m.amount||0).toLocaleString('id-ID')} ${esc(m.message||'')}</div>`); }
     if (m.type === 'viewers') document.getElementById('vcount').textContent = m.viewers;
     if (m.type === 'live') document.getElementById('liveState').textContent = m.live ? t('live') : t('offline');
   };
@@ -201,7 +201,8 @@ async function donate(name, link) {
   window.open(link, '_blank');
   const amount = prompt(t('donate') + ' Rp', '10000'); if (!amount) return;
   const message = prompt('Message / Pesan', '') || '';
-  try { await api(`/api/channels/${name}/donate`, {method:'POST', body:JSON.stringify({amount:+amount,message})}); alert(t('pending')); }
+  const mediaUrl = prompt('Link gambar/video donasi (opsional, tampil blur maks 5 detik)', '') || '';
+  try { await api(`/api/channels/${name}/donate`, {method:'POST', body:JSON.stringify({amount:+amount,message,mediaUrl})}); alert(t('pending')); }
   catch(e){ alert(e.message); }
 }
 async function reportChannel(name) {
@@ -221,7 +222,7 @@ async function notificationsPage() {
 async function enableBrowserNotif() { if ('Notification' in window) await Notification.requestPermission(); }
 function rulesPage() {
   app.innerHTML = `<div class="panel" style="max-width:760px"><h2>${t('rules')} Liveky.streaming</h2>
-  <h3>Terms / Syarat</h3><p>Pengguna bertanggung jawab atas siaran, chat, membership, dan donasi channel masing-masing. Dilarang konten ilegal, penipuan, pelecehan, spam, dan membagikan data pribadi orang lain. Platform dapat menangguhkan channel yang melanggar. Bot, penonton palsu, follow palsu, spam chat, dan manipulasi membership/donasi dilarang; sistem anti-bot dapat memblokir pesan, memberi timeout, dan admin dapat menangguhkan akun/channel.</p>
+  <h3>Terms / Syarat</h3><p>Pengguna bertanggung jawab atas siaran, chat, membership, dan donasi channel masing-masing. Dilarang konten ilegal, penipuan, pelecehan, spam, dan membagikan data pribadi orang lain. Platform dapat menangguhkan channel yang melanggar. Bot, penonton palsu, follow palsu, spam chat, dan manipulasi membership/donasi dilarang; sistem anti-bot dapat memblokir pesan, memberi timeout, dan admin dapat menangguhkan akun/channel. Gambar/video donasi yang berisiko ketelanjangan tidak ditampilkan jelas: wajib persetujuan streamer, tampil blur, dan maksimal 5 detik. Login gagal 3 kali dikunci 1 jam.</p>
   <h3>Privacy / Privasi</h3><p>Data akun, follow, membership, notifikasi, laporan, dan donasi disimpan untuk menjalankan layanan. Password disimpan dalam bentuk hash. Login sosial hanya menerima identitas dasar dari penyedia.</p>
   <h3>Copyright / Hak cipta</h3><p>Streamer hanya boleh menyiarkan konten yang dimiliki atau berizin. Pemilik hak dapat melaporkan channel melalui tombol Laporkan; konten/channel pelanggar dapat ditangguhkan.</p>
   <h3>Membership & Donation</h3><p>Harga membership diatur streamer Rp10.000–Rp1.000.000/bulan. Pembayaran melalui link streamer dan diverifikasi manual oleh streamer sebelum aktif 30 hari.</p></div>`;
@@ -296,7 +297,7 @@ async function dashboard() {
       <button class="btn-dark" onclick="regenKey()">${t('regen')}</button>
       <h3>${t('stats')}</h3><p class="muted">${me.views || 0} ${t('views')} · ${me.peakViewers || 0} ${t('peak')} · ${Math.round((me.totalLiveSec || 0)/60)} min live · ${me.followers} ${t('followers')} · ${me.members || 0} ${t('members')}</p>
       <h3>${t('pending')} Membership</h3>${manage.pendingMembers.map((m)=>`<div class="row"><span>@${esc(m.user)} · Rp${Number(m.price||0).toLocaleString('id-ID')}</span><button class="btn-green" onclick="manageAction('memberships','${esc(m.user)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('memberships','${esc(m.user)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
-      <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
+      <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}${d.mediaUrl?`<br><img src="${esc(d.mediaUrl)}" style="max-width:220px;max-height:140px;filter:blur(18px);border-radius:8px">`:''}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
       <h3>${t('donationAlert')}</h3><p class="muted">POST /api/alerts/${esc(me.username)}<br>Header x-alert-token: <code>${esc(manage.alertToken || '')}</code></p>
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;

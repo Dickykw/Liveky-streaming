@@ -313,10 +313,18 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { ok: true, username: name });
     }
     if (p === '/api/login' && req.method === 'POST') {
-      if (rateLimited('login:' + clientIp(req), 20, 600000)) return send(res, 429, { error: 'Too many login attempts. Try again later.' });
       const { username, password } = await readBody(req);
-      const user = userByName(String(username || '').trim().toLowerCase());
-      if (!user || !checkPassword(String(password || ''), user)) return send(res, 401, { error: 'Wrong username or password.' });
+      const loginName = String(username || '').trim().toLowerCase();
+      const lockKey = 'loginfail:' + clientIp(req) + ':' + loginName;
+      const fails = (rateHits.get(lockKey) || []).filter((x) => Date.now() - x < 3600000);
+      rateHits.set(lockKey, fails);
+      if (fails.length >= 3) return send(res, 429, { error: 'Login locked for 1 hour after 3 failed attempts.' });
+      const user = userByName(loginName);
+      if (!user || !checkPassword(String(password || ''), user)) {
+        fails.push(Date.now()); rateHits.set(lockKey, fails);
+        return send(res, 401, { error: fails.length >= 3 ? 'Wrong username or password. Login locked for 1 hour.' : 'Wrong username or password.' });
+      }
+      rateHits.delete(lockKey);
       res.setHeader('Set-Cookie', `liveky=${makeSession(user.username)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
       return send(res, 200, { ok: true, username: user.username });
     }
@@ -422,7 +430,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (actionMatch[2] === 'donate') {
         const amount = Math.max(1000, Math.min(100000000, Math.round(+body.amount || 0)));
-        const rec = { id: crypto.randomBytes(6).toString('hex'), channel: target.username, from: me.username, amount, message: String(body.message || '').slice(0, 200), at: Date.now(), status: 'pending' };
+        const rec = { id: crypto.randomBytes(6).toString('hex'), channel: target.username, from: me.username, amount, message: String(body.message || '').slice(0, 200), mediaUrl: cleanUrl(body.mediaUrl), at: Date.now(), status: 'pending' };
         db.donations.unshift(rec);
         db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: target.username, channel: target.username, text: `Donation claim Rp${amount.toLocaleString('id-ID')} from ${me.username}`, at: Date.now(), read: false });
         saveDb(); return send(res, 201, { ok: true, donation: rec });
@@ -474,7 +482,7 @@ const server = http.createServer(async (req, res) => {
         const d = db.donations.find((x) => x.channel === me.username && x.id === manageMatch[2] && x.status === 'pending');
         if (!d) return send(res, 404, { error: 'Not found.' });
         d.status = manageMatch[3] === 'approve' ? 'approved' : 'rejected';
-        if (d.status === 'approved') broadcast(me.username, { type: 'donation', from: d.from, amount: d.amount, message: d.message });
+        if (d.status === 'approved') broadcast(me.username, { type: 'donation', from: d.from, amount: d.amount, message: d.message, mediaUrl: d.mediaUrl || '' });
       }
       saveDb(); return send(res, 200, { ok: true });
     }
@@ -486,7 +494,7 @@ const server = http.createServer(async (req, res) => {
       if (!target || !target.alertToken || token !== target.alertToken) return send(res, 401, { error: 'Invalid alert token.' });
       const rec = { id: crypto.randomBytes(6).toString('hex'), channel: target.username, from: String(body.from || body.name || 'Anonymous').slice(0, 40), amount: Math.max(0, Math.round(+body.amount || 0)), message: String(body.message || '').slice(0, 200), at: Date.now(), status: 'approved' };
       db.donations.unshift(rec); saveDb();
-      broadcast(target.username, { type: 'donation', from: rec.from, amount: rec.amount, message: rec.message });
+      broadcast(target.username, { type: 'donation', from: rec.from, amount: rec.amount, message: rec.message, mediaUrl: cleanUrl(body.mediaUrl) });
       return send(res, 201, { ok: true });
     }
     if (p === '/api/admin' && req.method === 'GET') {
@@ -584,14 +592,12 @@ wss.on('connection', (ws, req) => {
       ws.chatTexts = (ws.chatTexts || []).slice(-4); ws.chatTexts.push(rawText.toLowerCase());
       const duplicate = ws.chatTexts.filter((x) => x === rawText.toLowerCase()).length >= 3;
       const linkSpam = /(https?:\/\/|www\.|\.com|\.net|\.xyz|t\.me\/|wa\.me\/)/i.test(rawText) && !isMember;
-      const shoutSpam = rawText.length > 30 && rawText.replace(/[^A-Z]/g, '').length / Math.max(1, rawText.replace(/[^A-Za-z]/g, '').length) > 0.85;
       if (ws.chatTimes.length > 6 || duplicate) {
         db.moderation.push({ channel, user: me.username, type: 'timeout', until: now + 5 * 60000, reason: 'auto-bot-spam' }); saveDb();
         broadcast(channel, { type: 'chat', from: 'system', text: `${me.username} timeout 5 menit (anti-bot)`, at: now });
         return ws.send(JSON.stringify({ type: 'error', error: 'Anti-bot: chat spam detected. Timeout 5 minutes.' }));
       }
       if (linkSpam) return ws.send(JSON.stringify({ type: 'error', error: 'Anti-bot: links are blocked for non-members.' }));
-      if (shoutSpam) return ws.send(JSON.stringify({ type: 'error', error: 'Anti-bot: too many capital letters.' }));
     }
     const banned = String(owner.bannedWords || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
     if (!isMod && banned.some((w) => rawText.toLowerCase().includes(w))) return ws.send(JSON.stringify({ type: 'error', error: 'Message blocked by chat filter.' }));
