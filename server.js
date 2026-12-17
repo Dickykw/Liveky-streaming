@@ -356,6 +356,53 @@ const server = http.createServer(async (req, res) => {
       if (!me) return send(res, 200, { user: null });
       return send(res, 200, { user: { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, antiBot: me.antiBot !== false, totalLiveSec: me.totalLiveSec || 0, unread: db.notifications.filter((n) => n.user === me.username && !n.read).length } });
     }
+    if (p === '/api/me/username' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      const name = String(body.username || '').trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,24}$/.test(name)) return send(res, 400, { error: 'Username must be 3-24 characters: lowercase letters, numbers, underscore.' });
+      if (name === me.username) return send(res, 200, { ok: true, username: name });
+      if (userByName(name)) return send(res, 409, { error: 'Username is already taken.' });
+      if (isLive(me.username)) return send(res, 409, { error: 'Stop your live stream before changing username.' });
+      const old = me.username;
+      const swap = (arr, fields) => { for (const r of arr || []) for (const f of fields) if (r[f] === old) r[f] = name; };
+      swap(db.sessions, ['username']);
+      swap(db.follows, ['channel', 'user']);
+      swap(db.memberships, ['channel', 'user']);
+      swap(db.donations, ['channel', 'from']);
+      swap(db.vods, ['channel']); swap(db.clips, ['channel', 'by']);
+      swap(db.notifications, ['user', 'channel']);
+      swap(db.reports, ['channel', 'by']);
+      swap(db.promotions, ['channel']); swap(db.payouts, ['channel']);
+      swap(db.polls, ['channel']); swap(db.ledger, ['channel']);
+      swap(db.moderation, ['channel', 'user', 'by', 'target']);
+      for (const u of db.users) {
+        if (Array.isArray(u.moderators)) u.moderators = u.moderators.map((x) => x === old ? name : x);
+        if (u.raidTarget === old) u.raidTarget = name;
+      }
+      for (const kind of ['avatar', 'banner', 'qris']) {
+        const cur = me[kind === 'qris' ? 'qrisImage' : kind] || '';
+        const m = new RegExp('^/uploads/' + old + '-' + kind + '\\.(jpg|png|webp)').exec(cur);
+        if (m) {
+          try { fs.renameSync(path.join(UPLOAD_DIR, `${old}-${kind}.${m[1]}`), path.join(UPLOAD_DIR, `${name}-${kind}.${m[1]}`)); } catch {}
+          me[kind === 'qris' ? 'qrisImage' : kind] = `/uploads/${name}-${kind}.${m[1]}?t=${Date.now()}`;
+        }
+      }
+      try { fs.renameSync(path.join(THUMB_DIR, old + '.jpg'), path.join(THUMB_DIR, name + '.jpg')); } catch {}
+      me.username = name;
+      saveDb();
+      return send(res, 200, { ok: true, username: name });
+    }
+    if (p === '/api/me/become-streamer' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      if (me.suspended) return send(res, 403, { error: 'Account suspended.' });
+      me.role = 'streamer';
+      if (!me.streamKey) me.streamKey = crypto.randomBytes(16).toString('hex');
+      if (!me.title) me.title = `Live with ${me.displayName || me.username}`;
+      if (!me.category || !CATEGORIES.includes(me.category)) me.category = 'Just Chatting';
+      saveDb();
+      return send(res, 200, { ok: true, username: me.username, role: me.role });
+    }
     if (p === '/api/categories') return send(res, 200, { categories: CATEGORIES });
     if (p === '/api/channels') {
       const cat = url.searchParams.get('category');
