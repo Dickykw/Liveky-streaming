@@ -59,6 +59,7 @@ async function home(cat = '', q = '') {
     adSlot('home'),
   ]);
   app.innerHTML = `
+    ${!cat && !q ? `<section class="hero"><span class="tag">LIVEKY.STREAMING</span><h1>Nonton live, chat, dan dukung streamer Indonesia.</h1><p>Live langsung dari HP atau PC, tanpa aplikasi pihak ketiga. Temukan channel yang sedang live atau mulai siaranmu sendiri.</p><p><button class="btn-green" onclick="go('#/studio')">Mulai Live</button> <button class="btn-dark" onclick="document.getElementById('searchBox')?.focus()">Telusuri Channel</button></p></section>` : ''}
     <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
     <div class="cats">
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>

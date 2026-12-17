@@ -70,6 +70,32 @@ h2{font-size:20px}h3{font-size:15px;margin:14px 0 6px}
   #bottomNav button{flex:1;background:transparent;color:var(--text);font-size:11px;padding:6px 2px}
   #bottomNav .go{background:var(--green);color:var(--green-d);font-weight:800}
 }
+
+/* Priority streaming UI */
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#0b0f14;color:#f3f4f6}
+header{height:56px;padding:0 14px;background:#0b0f14f2;border-bottom:1px solid #1f2937;gap:12px}
+.logo{font-size:19px}
+#sideNav{position:fixed;left:0;top:56px;bottom:0;width:218px;background:#0e141b;border-right:1px solid #1f2937;padding:12px 8px;z-index:4;overflow:auto}
+#sideNav button{display:flex;width:100%;align-items:center;gap:10px;background:transparent;color:#d1d5db;text-align:left;padding:9px 10px;border-radius:8px;font-weight:600}
+#sideNav button:hover,#sideNav button.on{background:#1f2937;color:#fff}
+#sideNav h4{margin:16px 10px 6px;color:#9ca3af;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+main{max-width:none;margin-left:218px;padding:18px 22px 40px}
+#topSearch{flex:1;max-width:520px;margin:0 auto}
+#topSearch input{width:100%;background:#111827;border:1px solid #374151;border-radius:999px;padding:9px 14px!important;color:#fff}
+.grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.card{background:#111827;border:1px solid #1f2937;border-radius:14px;transition:.15s}
+.card:hover{transform:translateY(-2px);border-color:#374151;box-shadow:0 14px 32px #0008}
+.thumb{aspect-ratio:16/9;background:linear-gradient(135deg,#14532d,#111827);font-size:42px}
+.card .body{padding:12px}.card h3{font-size:16px;line-height:1.25}
+.cats button{border-radius:999px;padding:7px 12px;background:#111827}
+.hero{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(120deg,#052e16,#111827 55%,#1e3a8a);padding:28px;margin-bottom:20px;border:1px solid #1f2937}
+.hero h1{font-size:34px;margin:0 0 8px}.hero p{color:#d1d5db;max-width:620px}
+.panel,.studioPanel{background:#111827;border-color:#1f2937;border-radius:14px}
+input,select,textarea{background:#0b0f14!important;border:1px solid #374151!important;border-radius:9px!important;color:#fff!important}
+.btn-green{background:#22c55e;color:#052e16}.btn-dark{background:#1f2937;color:#f3f4f6}
+.watch{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
+video{border-radius:14px;background:#000}
+@media(max-width:900px){#sideNav{display:none}main{margin-left:0;padding:12px 10px 82px}#topSearch{display:none}.watch{grid-template-columns:1fr}.hero{padding:20px}.hero h1{font-size:26px}}
 </style>
 </head>
 <body>
@@ -78,7 +104,7 @@ h2{font-size:20px}h3{font-size:15px;margin:14px 0 6px}
 <svg width="30" height="30" viewBox="0 0 32 32" aria-label="Liveky"><rect width="32" height="32" rx="8" fill="#22c55e"/><path d="M12 9.5v13l11-6.5z" fill="#052e16"/><circle cx="24" cy="8" r="3" fill="#ef4444" stroke="#0d1117" stroke-width="1.5"/></svg>
 <span style="font-weight:900;letter-spacing:.4px">LIVEKY<span style="color:var(--muted);font-weight:600">.streaming</span></span></div>
   <div class="sp"></div>
-  <span id="who" class="muted"></span>
+  <form id="topSearch" onsubmit="event.preventDefault();go('#/');setTimeout(()=>home('',document.getElementById('topSearchInput').value),50)"><input id="topSearchInput" placeholder="Cari streamer, judul, kategori..."></form><span id="who" class="muted"></span>
   <select id="langSel" onchange="setLang(this.value)" style="width:auto;padding:8px"><option value="id">ID</option><option value="en">EN</option></select>
   
   <button class="btn-dark hidden" id="btnNotif" onclick="go('#/notifications')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"/></svg></button>
@@ -95,10 +121,26 @@ h2{font-size:20px}h3{font-size:15px;margin:14px 0 6px}
   <button onclick="go('#/notifications')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"/></svg><br>Aktivitas</button>
   <button onclick="profileMenu()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><br>Profil</button>
 </nav>
+<aside id="sideNav">
+  <button class="on" onclick="go('#/')">⌂ Beranda</button>
+  <button onclick="go('#/')">◎ Telusuri</button>
+  <button onclick="go('#/studio')">● Stream Manager</button>
+  <button onclick="go('#/dashboard')">▦ Dashboard</button>
+  <button onclick="go('#/notifications')">♡ Mengikuti</button>
+  <h4>Kategori</h4>
+  <button onclick="home('Just Chatting')">Just Chatting</button>
+  <button onclick="home('IRL')">IRL</button>
+  <button onclick="home('GTA V')">GTA V</button>
+  <button onclick="home('Mobile Legends')">Mobile Legends</button>
+  <button onclick="home('Free Fire')">Free Fire</button>
+  <button onclick="home('Musik')">Musik</button>
+  <h4>Liveky</h4>
+  <button onclick="go('#/rules')">Aturan</button>
+</aside>
 <main id="app"></main>
-<script src="/hls.min.js?v=26"></script>
+<script src="/hls.min.js?v=27"></script>
 <script src="https://cdn.jsdelivr.net/npm/p2p-media-loader-hlsjs@5/dist/p2p-media-loader-hlsjs.iife.min.js"></script>
-<script src="/app.js?v=26"></script>
+<script src="/app.js?v=27"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script>
 </body>
 </html>
