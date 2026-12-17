@@ -607,7 +607,11 @@ async function openCamera(){
   const v=document.getElementById('camPreview');v.srcObject=camStream;v.style.aspectRatio='9/16';
 }
 async function openScreen(){
-  const screen=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:true});
+  const status=document.getElementById('directLiveStatus');
+  if(!navigator.mediaDevices?.getDisplayMedia){ const m='Share layar hanya bisa di Chrome/Edge PC. Di HP pakai Buka Kamera atau PRISM.'; if(status)status.textContent=m; alert(m); return; }
+  let screen;
+  try{ screen=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:true}); }
+  catch(e){ const m='Share layar dibatalkan atau tidak diizinkan browser. Di HP pakai Buka Kamera atau PRISM.'; if(status)status.textContent=m; alert(m); return; }
   try{
     const mic=await navigator.mediaDevices.getUserMedia({audio:true});
     const ctx=new AudioContext();const dest=ctx.createMediaStreamDestination();
@@ -615,7 +619,7 @@ async function openScreen(){
     ctx.createMediaStreamSource(mic).connect(dest);
     camStream=new MediaStream([...screen.getVideoTracks(),...dest.stream.getAudioTracks()]);
   }catch{camStream=screen;}
-  const v=document.getElementById('camPreview');v.srcObject=camStream;v.style.aspectRatio='16/9';
+  const v=document.getElementById('camPreview');v.srcObject=camStream;v.style.aspectRatio='16/9'; if(status)status.textContent='Layar siap. Klik Mulai Live Sekarang.';
 }
 async function flipCamera(){camFacing=camFacing==='user'?'environment':'user';camStream?.getTracks().forEach((tr)=>tr.stop());await openCamera();}
 async function toggleDirectLive(){
