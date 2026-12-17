@@ -137,6 +137,13 @@ header{background:#070b10d9;backdrop-filter:blur(18px) saturate(1.4);border-bott
   #bottomNav{padding:6px 6px 10px}
   #bottomNav button{line-height:1.15}
 }
+
+.storyRow{display:flex;gap:12px;overflow-x:auto;padding:4px 0 12px}
+.story{text-align:center;min-width:62px;cursor:pointer}.story img,.story .ph{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #ef4444;background:#14532d;display:flex;align-items:center;justify-content:center;font-weight:900;margin:auto}
+.story small{display:block;margin-top:4px;color:#d1d5db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feedTabs{display:flex;gap:18px;border-bottom:1px solid #ffffff14;margin:8px 0 14px}
+.feedTabs button{background:transparent;color:#9ca3af;padding:10px 2px;border-radius:0}
+.feedTabs button.on{color:#fff;border-bottom:3px solid #22c55e}
 </style>
 </head>
 <body>
@@ -179,9 +186,9 @@ header{background:#070b10d9;backdrop-filter:blur(18px) saturate(1.4);border-bott
   <button onclick="go('#/rules')">Aturan</button>
 </aside>
 <main id="app"></main>
-<script src="/hls.min.js?v=38"></script>
+<script src="/hls.min.js?v=39"></script>
 <script src="https://cdn.jsdelivr.net/npm/p2p-media-loader-hlsjs@5/dist/p2p-media-loader-hlsjs.iife.min.js"></script>
-<script src="/app.js?v=38"></script>
+<script src="/app.js?v=39"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script>
 </body>
 </html>

@@ -70,7 +70,7 @@ async function adSlot(placement) {
   const d = await api('/api/ads?placement=' + placement).catch(()=>({ads:[]}));
   return d.ads.map((a)=>`<a href="${esc(a.linkUrl || '#')}" target="_blank" rel="noopener sponsored" style="display:block;margin:12px 0;text-decoration:none;color:var(--text)"><div class="card"><div class="body"><span class="tag">Sponsored</span><h3>${esc(a.title)}</h3>${a.imageUrl?`<img src="${esc(a.imageUrl)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px">`:''}</div></div></a>`).join('');
 }
-async function home(cat = '', q = '') {
+async function home(cat = '', q = '', feed = 'populer') {
   const [{ channels }, { categories }, adsHtml] = await Promise.all([
     api('/api/channels?' + new URLSearchParams({ ...(cat ? {category: cat} : {}), ...(q ? {q} : {}) })),
     api('/api/categories'),
@@ -79,6 +79,12 @@ async function home(cat = '', q = '') {
   app.innerHTML = `
     ${!cat && !q && channels.length ? (()=>{const f=channels.find((c)=>c.live); if(!f) return `<section class="hero"><span class="tag">LIVEKY.STREAMING</span><h1>Live langsung dari HP atau PC.</h1><p>Belum ada yang live saat ini. Jadilah yang pertama live hari ini.</p><p><button class="btn-green" onclick="go('#/studio')">Mulai Live</button></p></section>`;return `<section class="featured" onclick="go('#/channel/${esc(f.username)}')">${f.thumbnail?`<img src="${esc(f.thumbnail)}">`:'<div style="aspect-ratio:16/9;background:linear-gradient(120deg,#052e16,#172554)"></div>'}${f.live?'<span class="badge">LIVE</span>':''}<div class="shade"><h2>${esc(f.title)}</h2><div class="muted">${esc(f.displayName)} · ${esc(f.category)}${f.live?` · ${f.viewers} penonton`:''}</div></div></section>`;})() : ''}
     <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px;display:none"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
+    ${channels.some((c)=>c.live) ? `<div class="storyRow">${channels.filter((c)=>c.live).map((c)=>`<div class="story" onclick="go('#/channel/${esc(c.username)}')">${c.avatar?`<img src="${esc(c.avatar)}">`:`<div class="ph">${esc(c.displayName[0].toUpperCase())}</div>`}<small>${esc(c.displayName)}</small></div>`).join('')}</div>` : ''}
+    <div class="feedTabs">
+      <button class="${feed==='populer'?'on':''}" onclick="home('${esc(cat)}','${esc(q)}','populer')">Populer</button>
+      <button class="${feed==='baru'?'on':''}" onclick="home('${esc(cat)}','${esc(q)}','baru')">Baru Live</button>
+      <button class="${feed==='mengikuti'?'on':''}" onclick="home('${esc(cat)}','${esc(q)}','mengikuti')">Mengikuti</button>
+    </div>
     <div class="cats">
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
       ${categories.map((c) => `<button class="${cat === c ? 'on' : ''}" onclick="home('${esc(c)}')">${esc(c)}</button>`).join('')}
@@ -86,7 +92,7 @@ async function home(cat = '', q = '') {
     ${adsHtml}
     <h2>${cat ? esc(cat) : 'Live untukmu'} ${channels.some((c) => c.live) ? '— '+t('liveNow') : ''}</h2>
     <div class="grid">
-      ${channels.filter((c)=>c.live).map((c) => `
+      ${channels.filter((c)=>c.live && (feed!=='mengikuti' || c.following)).sort((a,b)=>feed==='baru' ? (b.startedAt||0)-(a.startedAt||0) : b.viewers-a.viewers).map((c) => `
         <div class="card" onclick="go('#/channel/${esc(c.username)}')">
           <div class="thumb">${c.thumbnail ? `<img src="${esc(c.thumbnail)}" style="width:100%;height:100%;object-fit:cover">` : esc(c.username[0].toUpperCase())}
             ${c.live ? '<span class="badge">LIVE</span>' : ''}${c.promoted ? '<span class="badge" style="left:auto;right:8px;background:var(--green);color:var(--green-d)">PROMOTED</span>' : ''}
