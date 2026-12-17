@@ -424,6 +424,7 @@ async function studioPage() {
     <video id="camPreview" autoplay muted playsinline style="width:100%;aspect-ratio:9/16;max-height:520px;object-fit:cover;background:#000;border-radius:12px"></video>
     <p><button class="btn-dark" onclick="openCamera()">📷 Buka Kamera</button>
     <button class="btn-dark" onclick="flipCamera()">🔄 Balik Kamera</button>
+    <button class="btn-dark" onclick="openScreen()">🖥️ Share Layar PC</button>
     <button class="btn-green" id="directLiveBtn" onclick="toggleDirectLive()">🔴 Mulai Live Sekarang</button></p>
     <p class="muted" id="directLiveStatus">Kamera HP langsung live di Liveky, tanpa PRISM/aplikasi lain. Izinkan kamera dan mikrofon saat diminta.</p>
     <h3>Cara live dari aplikasi lain (opsional)</h3>
@@ -442,6 +443,18 @@ let camStream=null, camFacing='user', mediaRecorder=null, liveSocket=null, direc
 async function openCamera(){
   camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:720},height:{ideal:1280}},audio:true});
   document.getElementById('camPreview').srcObject = camStream;
+}
+async function openScreen(){
+  const screen = await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:true});
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({audio:true});
+    const ctx = new AudioContext(); const dest = ctx.createMediaStreamDestination();
+    if (screen.getAudioTracks().length) ctx.createMediaStreamSource(screen).connect(dest);
+    ctx.createMediaStreamSource(mic).connect(dest);
+    camStream = new MediaStream([...screen.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  } catch { camStream = screen; }
+  document.getElementById('camPreview').srcObject = camStream;
+  document.getElementById('camPreview').style.aspectRatio = '16/9';
 }
 async function flipCamera(){ camFacing = camFacing==='user' ? 'environment' : 'user'; camStream?.getTracks().forEach((t)=>t.stop()); await openCamera(); }
 async function toggleDirectLive(){
