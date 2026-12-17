@@ -124,6 +124,19 @@ header{background:#070b10d9;backdrop-filter:blur(18px) saturate(1.4);border-bott
 .menuList{display:grid;gap:8px;margin-top:12px}.menuList button{display:flex;justify-content:space-between;width:100%;background:#111827;color:#fff;border:1px solid #ffffff12;border-radius:14px;padding:14px;text-align:left}
 .chipRow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chipRow a{background:#1f2937;color:#fff;text-decoration:none;border-radius:999px;padding:8px 12px;font-weight:700;font-size:13px}
 @media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.card h3{font-size:13px}}
+
+/* Home mockup match */
+.thumb{background:radial-gradient(420px 220px at 80% 0%,#22c55e55,transparent),linear-gradient(135deg,#14532d,#172554)!important;color:#ffffffcc;font-weight:900}
+@media(max-width:760px){
+  header{height:52px;padding:0 10px}
+  .logo span{display:inline!important;font-size:17px}
+  #btnOut,#langSel{display:none!important}
+  #who button{max-width:44px;overflow:hidden;white-space:nowrap;padding:6px}
+  #btnLive{padding:7px 10px}
+  main{padding-bottom:92px}
+  #bottomNav{padding:6px 6px 10px}
+  #bottomNav button{line-height:1.15}
+}
 </style>
 </head>
 <body>
@@ -166,9 +179,9 @@ header{background:#070b10d9;backdrop-filter:blur(18px) saturate(1.4);border-bott
   <button onclick="go('#/rules')">Aturan</button>
 </aside>
 <main id="app"></main>
-<script src="/hls.min.js?v=32"></script>
+<script src="/hls.min.js?v=33"></script>
 <script src="https://cdn.jsdelivr.net/npm/p2p-media-loader-hlsjs@5/dist/p2p-media-loader-hlsjs.iife.min.js"></script>
-<script src="/app.js?v=32"></script>
+<script src="/app.js?v=33"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script>
 </body>
 </html>

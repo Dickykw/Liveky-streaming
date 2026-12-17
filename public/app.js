@@ -72,8 +72,8 @@ async function home(cat = '', q = '') {
     adSlot('home'),
   ]);
   app.innerHTML = `
-    ${!cat && !q && channels.length ? (()=>{const f=channels.find((c)=>c.live)||channels[0];return `<section class="featured" onclick="go('#/channel/${esc(f.username)}')">${f.thumbnail?`<img src="${esc(f.thumbnail)}">`:'<div style="aspect-ratio:16/9;background:linear-gradient(120deg,#052e16,#172554)"></div>'}${f.live?'<span class="badge">LIVE</span>':''}<div class="shade"><h2>${esc(f.title)}</h2><div class="muted">${esc(f.displayName)} · ${esc(f.category)}${f.live?` · ${f.viewers} penonton`:''}</div></div></section>`;})() : ''}
-    <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
+    ${!cat && !q && channels.length ? (()=>{const f=channels.find((c)=>c.live); if(!f) return `<section class="hero"><span class="tag">LIVEKY.STREAMING</span><h1>Live langsung dari HP atau PC.</h1><p>Durung ana sing live saiki. Dadi sing pertama live dina iki.</p><p><button class="btn-green" onclick="go('#/studio')">Mulai Live</button></p></section>`;return `<section class="featured" onclick="go('#/channel/${esc(f.username)}')">${f.thumbnail?`<img src="${esc(f.thumbnail)}">`:'<div style="aspect-ratio:16/9;background:linear-gradient(120deg,#052e16,#172554)"></div>'}${f.live?'<span class="badge">LIVE</span>':''}<div class="shade"><h2>${esc(f.title)}</h2><div class="muted">${esc(f.displayName)} · ${esc(f.category)}${f.live?` · ${f.viewers} penonton`:''}</div></div></section>`;})() : ''}
+    <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px;display:none"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
     <div class="cats">
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
       ${categories.map((c) => `<button class="${cat === c ? 'on' : ''}" onclick="home('${esc(c)}')">${esc(c)}</button>`).join('')}
