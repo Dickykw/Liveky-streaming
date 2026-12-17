@@ -135,6 +135,11 @@ function pickRole(r){ document.getElementById('role').value=r;
   document.getElementById('roleStreamer').className=r==='streamer'?'btn-green':'btn-dark'; document.getElementById('roleStreamer').style.outline=r==='streamer'?'3px solid #4ade80':'';
   document.getElementById('roleHint').textContent=r==='viewer'?'Penonton: nonton, chat, follow, donasi. Tidak ada channel/dashboard.':'Streamer: punya channel, bisa live, dashboard, membership, donasi.';
 }
+async function changeUsername(){
+  const username=document.getElementById('newUsername').value.trim().toLowerCase();
+  try{ await api('/api/me/username',{method:'POST',body:JSON.stringify({username})}); await loadMe(); toast('Username berubah'); route(); }
+  catch(e){ alert(e.message); }
+}
 async function becomeStreamer(){ await api('/api/me/become-streamer',{method:'POST'}); await loadMe(); toast('Sekarang kamu streamer'); go('#/studio'); route(); }
 async function doAuth(mode) {
   try {
@@ -416,6 +421,8 @@ async function dashboard() {
         <button onclick="dashTab('profil')"><span>Pengaturan Akun</span><span>›</span></button>
       </div>
       <h3>${t('profile')}</h3>
+      <label>Username</label><div class="row"><input id="newUsername" value="${esc(me.username)}" style="flex:1"><button class="btn-dark" onclick="changeUsername()">Ubah Username</button></div>
+      <p class="muted">Username untuk link channel: liveky.streaming/@username</p>
       <label>${t('displayName')}</label><input id="displayName" value="${esc(me.displayName || '')}">
       <label>${t('bio')}</label><textarea id="bio" rows="3" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(me.bio || '')}</textarea>
       <label>${t('avatar')}</label>
