@@ -23,6 +23,11 @@ function modalPrompt(title,label='',value=''){
     back.onclick=(e)=>{if(e.target===back)done(null);};
   });
 }
+async function openSearch(){
+  const q = await modalPrompt('Telusuri','Cari streamer, judul, kategori...','');
+  if (q === null) return;
+  go('#/'); setTimeout(()=>home('',q.trim()),50);
+}
 function toast(msg){ const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2600); }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const go = (h) => { location.hash = h; };
