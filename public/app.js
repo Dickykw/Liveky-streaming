@@ -39,7 +39,7 @@ function profileMenu(){
   <button onclick="go('#/studio')">Stream Manager</button>
   <button onclick="go('#/dashboard')">${icon('dash')}Dashboard</button>
   <button onclick="go('#/settings')">${icon('gear')}Pengaturan</button>
-  ${me.isAdmin?'<button onclick="go(\'#/admin\')">${icon('shield')}Admin</button>':''}
+  ${me.isAdmin?`<button onclick="go('#/admin')">${icon('shield')}Admin</button>`:''}
   <button onclick="go('#/rules')">${icon('doc')}Aturan</button>
   <button onclick="logout()">Keluar</button>`;
   document.body.appendChild(d);
