@@ -165,8 +165,8 @@ async function channelPage(name) {
         <div class="row">
           <span class="muted">${c.avatar ? `<img src="${esc(c.avatar)}" style="width:34px;height:34px;border-radius:50%;vertical-align:middle;object-fit:cover"> ` : ''}<b>${esc(c.displayName)}</b> @${esc(c.username)} · <span class="tag">${esc(c.category)}</span> · <span id="fcount">${c.followers}</span> ${t('followers')} · ${c.members || 0} ${t('members')} · <span id="vcount">${c.viewers}</span> ${t('viewers')}</span>
           <span style="flex:1"></span>
-          <button class="btn-green" id="followBtn" onclick="toggleFollow('${esc(c.username)}')">${c.following ? t('following') : t('follow')}</button>
-          <button class="btn-dark" id="memberBtn" onclick="toggleMember('${esc(c.username)}', ${c.memberPrice || 0}, '${esc(c.memberLink || '')}')">${c.isMember ? t('member') : c.memberPending ? t('pending') : t('joinMember')}${c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : ''}</button>
+          <button class="btn-green" style="flex:1" id="followBtn" onclick="toggleFollow('${esc(c.username)}')">${c.following ? t('following') : t('follow')}</button>
+          <button class="btn-dark" style="flex:1" id="memberBtn" onclick="toggleMember('${esc(c.username)}', ${c.memberPrice || 0}, '${esc(c.memberLink || '')}')">${c.isMember ? t('member') : c.memberPending ? t('pending') : t('joinMember')}${c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : ''}</button>
         </div>
         <p class="muted" id="liveState">${c.live ? t('live') : t('offline')}</p>
         ${c.bio ? `<p>${esc(c.bio)}</p>` : ''}
@@ -413,6 +413,9 @@ async function dashboard() {
         <div class="statCard"><small>Member</small><b>${me.members || 0}</b><small>Member aktif</small></div>
         <div class="statCard"><small>Saldo</small><b>Rp${Number(payout.balance || 0).toLocaleString('id-ID')}</b><small>Saldo platform</small></div>
       </div>
+      <div class="chartCard"><b>Statistik Penonton</b><span class="muted" style="float:right">7 Hari</span>
+      <svg viewBox="0 0 320 110" style="width:100%;height:110px;margin-top:10px"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c55e" stop-opacity=".45"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/></linearGradient></defs><path d="M0,82 C35,70 55,88 82,62 C110,36 132,74 160,58 C188,42 205,66 232,44 C260,22 285,38 320,14 L320,110 L0,110 Z" fill="url(#g)"/><path d="M0,82 C35,70 55,88 82,62 C110,36 132,74 160,58 C188,42 205,66 232,44 C260,22 285,38 320,14" fill="none" stroke="#22c55e" stroke-width="3"/></svg>
+      <div class="muted" style="display:flex;justify-content:space-between"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div></div>
       <div class="menuList">
         <button onclick="dashTab('ringkasan')"><span>Analitik Lengkap</span><span>›</span></button>
         <button onclick="go('#/studio')"><span>Kelola Stream</span><span>›</span></button>
