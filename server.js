@@ -20,7 +20,7 @@ const CATEGORIES = ['Just Chatting', 'IRL', 'GTA V', 'Free Fire', 'Mobile Legend
 fs.mkdirSync(HLS_DIR, { recursive: true });
 
 // ---------- database JSON entheng ----------
-let db = { users: [], follows: [], sessions: [] };
+let db = { users: [], follows: [], sessions: [], memberships: [] }; if (!db.memberships) db.memberships = [];
 if (fs.existsSync(DB_FILE)) { try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* mulai anyar */ } }
 let saveTimer = null;
 function saveDb() {
@@ -215,6 +215,9 @@ function publicChannel(u, me) {
     viewers: viewers(u.username),
     followers: db.follows.filter((f) => f.channel === u.username).length,
     following: me ? db.follows.some((f) => f.channel === u.username && f.user === me.username) : false,
+    members: db.memberships.filter((m) => m.channel === u.username).length,
+    isMember: me ? db.memberships.some((m) => m.channel === u.username && m.user === me.username) : false,
+    memberPrice: u.memberPrice || 0, memberLink: u.memberLink || '', memberOnlyChat: !!u.memberOnlyChat,
     hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
   };
 }
@@ -276,11 +279,25 @@ const server = http.createServer(async (req, res) => {
       }
       return send(res, 200, publicChannel(target, me));
     }
+    const memMatch = /^\/api\/channels\/([a-z0-9_]+)\/membership$/.exec(p);
+    if (memMatch && req.method === 'POST') {
+      const target = userByName(memMatch[1]);
+      if (!target) return send(res, 404, { error: 'Channel not found.' });
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      if (me.username === target.username) return send(res, 400, { error: 'Own channel.' });
+      const i = db.memberships.findIndex((m) => m.channel === target.username && m.user === me.username);
+      if (i >= 0) db.memberships.splice(i, 1); else db.memberships.push({ channel: target.username, user: me.username, since: Date.now() });
+      saveDb();
+      return send(res, 200, publicChannel(target, me));
+    }
     if (p === '/api/me/channel' && req.method === 'PUT') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
-      const { title, category } = await readBody(req);
+      const { title, category, memberPrice, memberLink, memberOnlyChat } = await readBody(req);
       if (title != null) me.title = String(title).slice(0, 120) || me.title;
       if (category != null && CATEGORIES.includes(category)) me.category = category;
+      if (memberPrice != null) me.memberPrice = Math.max(0, Math.min(10000000, +memberPrice || 0));
+      if (memberLink != null) me.memberLink = /^https:\/\//.test(String(memberLink)) ? String(memberLink).slice(0, 300) : '';
+      if (memberOnlyChat != null) me.memberOnlyChat = !!memberOnlyChat;
       saveDb();
       return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP });
     }
@@ -320,11 +337,14 @@ wss.on('connection', (ws, req) => {
   broadcast(channel, { type: 'viewers', viewers: viewers(channel) });
   ws.on('message', (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
-    if (m.type !== 'chat') return;
+    if (m.type !== 'chat' && m.type !== 'sticker') return;
     if (!me) return ws.send(JSON.stringify({ type: 'error', error: 'Log in to chat.' }));
-    const text = String(m.text || '').trim().slice(0, 300);
+    const owner = userByName(channel);
+    const isMember = db.memberships.some((x) => x.channel === channel && x.user === me.username) || me.username === channel;
+    if (owner && owner.memberOnlyChat && !isMember) return ws.send(JSON.stringify({ type: 'error', error: 'member-only' }));
+    const text = m.type === 'sticker' ? String(m.text || '').trim().slice(0, 8) : String(m.text || '').trim().slice(0, 300);
     if (!text) return;
-    const msg = { from: me.username, text, at: Date.now() };
+    const msg = { from: me.username, text, at: Date.now(), sticker: m.type === 'sticker', member: isMember };
     if (!history.has(channel)) history.set(channel, []);
     history.get(channel).push(msg);
     if (history.get(channel).length > 50) history.get(channel).shift();
