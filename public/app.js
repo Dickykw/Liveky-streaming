@@ -373,7 +373,10 @@ async function toggleFollow(name) {
 }
 
 let avatarData = '', bannerData = '';
-function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d; const pv=document.getElementById(kind+'Preview'); if(pv){pv.src=d;pv.style.display='block';} toast('Foto siap, klik Simpan Profil');}; img.src=URL.createObjectURL(f); }
+function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d; const pv=document.getElementById(kind+'Preview'); if(pv){pv.src=d;pv.style.display='block';} toast('Foto lagi disimpan...');
+    api('/api/me/channel',{method:'PUT',body:JSON.stringify(kind==='avatar'?{avatarData:d}:{bannerData:d})})
+      .then(async()=>{ await loadMe(); toast(kind==='avatar'?'Foto profil tersimpan':'Banner tersimpan'); })
+      .catch((e)=>alert(e.message));}; img.src=URL.createObjectURL(f); }
 function dashTab(name){
   document.querySelectorAll('.dashTabs button').forEach((b)=>b.classList.toggle('on',b.dataset.tab===name));
   const map={ringkasan:['Analytics','Statistik','Pending','Menunggu'],pendapatan:['Promosi','Pencairan','Alert'],profil:['Profil streamer','Link Sosial Media','Link Donasi','Keamanan'],moderasi:['Moderasi','Polling']};
