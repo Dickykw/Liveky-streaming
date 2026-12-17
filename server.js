@@ -23,9 +23,9 @@ const CATEGORIES = ['Just Chatting', 'IRL', 'GTA V', 'Free Fire', 'Mobile Legend
 [HLS_DIR, UPLOAD_DIR, THUMB_DIR, MEDIA_DIR].forEach((d) => fs.mkdirSync(d, { recursive: true }));
 
 // ---------- database JSON entheng ----------
-let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [], ads: [], promotions: [], settings: {} };
+let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [], ads: [], promotions: [], payouts: [], settings: {} };
 if (fs.existsSync(DB_FILE)) { try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* mulai anyar */ } }
-for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation','ads','promotions']) if (!Array.isArray(db[k])) db[k] = [];
+for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation','ads','promotions','payouts']) if (!Array.isArray(db[k])) db[k] = [];
 for (const u of db.users) { u.moderators ||= []; u.bannedWords ||= ''; u.slowMode ||= 0; if (u.antiBot == null) u.antiBot = true; u.views ||= 0; u.peakViewers ||= 0; u.totalLiveSec ||= 0; }
 if (db.users.length && !db.users.some((u) => u.isAdmin)) db.users.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))[0].isAdmin = true;
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || '').toLowerCase();
@@ -518,6 +518,23 @@ const server = http.createServer(async (req, res) => {
       const now = Date.now();
       return send(res, 200, { ads: db.ads.filter((a) => a.active && a.placement === placement && (!a.endsAt || a.endsAt > now)).slice(0, 3) });
     }
+
+    if (p === '/api/me/payout' && req.method === 'GET') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      return send(res, 200, { balance: me.balance || 0, payouts: db.payouts.filter((x) => x.channel === me.username).slice(0, 50), paymentMethods: me.paymentMethods || [] });
+    }
+    if (p === '/api/me/payout' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      const amount = Math.round(+body.amount || 0);
+      if (amount < 50000) return send(res, 400, { error: 'Minimum payout Rp50.000.' });
+      if (amount > (me.balance || 0)) return send(res, 400, { error: 'Insufficient balance.' });
+      if (!(me.paymentMethods || []).length) return send(res, 400, { error: 'Add a payout method first.' });
+      if (db.payouts.some((x) => x.channel === me.username && x.status === 'pending')) return send(res, 400, { error: 'A payout request is already pending.' });
+      const rec = { id: crypto.randomBytes(6).toString('hex'), channel: me.username, amount, method: me.paymentMethods[0], status: 'pending', at: Date.now() };
+      db.payouts.unshift(rec); saveDb();
+      return send(res, 201, { ok: true, payout: rec });
+    }
     if (p === '/api/me/promotion' && req.method === 'POST') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
       const body = await readBody(req);
@@ -535,7 +552,7 @@ const server = http.createServer(async (req, res) => {
       if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
       return send(res, 200, { stats: { users: db.users.length, live: db.users.filter((u) => isLive(u.username)).length, reports: db.reports.filter((r) => r.status === 'open').length, members: db.memberships.length, donations: db.donations.length },
         users: db.users.map((u) => ({ ...publicChannel(u, me), createdAt: u.createdAt, isAdmin: isAdmin(u) })), reports: db.reports.slice(0, 100),
-        ads: db.ads, promotions: db.promotions.slice(0, 100), settings: db.settings,
+        ads: db.ads, promotions: db.promotions.slice(0, 100), payouts: db.payouts.slice(0, 100), settings: db.settings,
         revenue: { ads: db.ads.reduce((n,a)=>n+(a.price||0),0), promotions: db.promotions.filter((x)=>x.status==='approved').reduce((n,x)=>n+(x.price||0),0) } });
     }
 
@@ -580,6 +597,29 @@ const server = http.createServer(async (req, res) => {
         if (u) u.promotedUntil = Math.max(Date.now(), u.promotedUntil || 0) + rec.days * 864e5;
         db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: rec.channel, channel: rec.channel, text: `Channel promotion approved for ${rec.days} days`, at: Date.now(), read: false });
       }
+      saveDb(); return send(res, 200, { ok: true });
+    }
+
+    if (p === '/api/admin/credit' && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const body = await readBody(req);
+      const u = userByName(String(body.username || '').toLowerCase());
+      const amount = Math.round(+body.amount || 0);
+      if (!u || amount <= 0) return send(res, 400, { error: 'Invalid user or amount.' });
+      u.balance = (u.balance || 0) + amount; saveDb();
+      return send(res, 200, { ok: true, balance: u.balance });
+    }
+    const payoutMatch = /^\/api\/admin\/payouts\/([a-z0-9]+)\/(paid|reject)$/.exec(p);
+    if (payoutMatch && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const rec = db.payouts.find((x) => x.id === payoutMatch[1] && x.status === 'pending');
+      if (!rec) return send(res, 404, { error: 'Not found.' });
+      if (payoutMatch[2] === 'paid') {
+        const u = userByName(rec.channel);
+        if (!u || (u.balance || 0) < rec.amount) return send(res, 400, { error: 'Insufficient balance.' });
+        u.balance -= rec.amount; rec.status = 'paid'; rec.paidAt = Date.now();
+      } else rec.status = 'rejected';
+      db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: rec.channel, channel: rec.channel, text: `Payout Rp${rec.amount.toLocaleString('id-ID')} ${rec.status}`, at: Date.now(), read: false });
       saveDb(); return send(res, 200, { ok: true });
     }
     const adminMatch = /^\/api\/admin\/(users|reports)\/([a-z0-9_]+)\/(suspend|resolve)$/.exec(p);

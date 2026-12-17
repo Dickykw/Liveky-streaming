@@ -270,6 +270,10 @@ async function adminPage() {
   <label>Link pembayaran promosi ke pemilik</label><input id="promoPayLink" value="${esc(d.settings?.promotionPaymentLink || '')}" placeholder="https://saweria.co/...">
   <p><button class="btn-dark" onclick="saveAdminSettings()">Simpan Link Pembayaran</button></p>
   ${(d.promotions||[]).map((x)=>`<div class="row"><span>@${esc(x.channel)} · ${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</span><span style="flex:1"></span>${x.status==='pending'?`<button class="btn-green" onclick="promoAction('${esc(x.id)}','approve')">Setujui</button><button class="btn-dark" onclick="promoAction('${esc(x.id)}','reject')">Tolak</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}
+  <h3>Pencairan Streamer</h3>
+  <label>Username streamer</label><input id="creditUser"><label>Tambah saldo platform (Rp)</label><input id="creditAmount" type="number">
+  <p><button class="btn-dark" onclick="creditStreamer()">Tambah Saldo</button></p>
+  ${(d.payouts||[]).map((x)=>`<div class="row"><span>@${esc(x.channel)} · Rp${Number(x.amount).toLocaleString('id-ID')} · ${esc(x.method?.type||'')} ${esc(x.method?.number||'')} ${esc(x.method?.name||'')} · ${esc(x.status)}</span><span style="flex:1"></span>${x.status==='pending'?`<button class="btn-green" onclick="payoutAction('${esc(x.id)}','paid')">Sudah Ditransfer</button><button class="btn-dark" onclick="payoutAction('${esc(x.id)}','reject')">Tolak</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}
   <h3>Users</h3>${d.users.map((u)=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>@${esc(u.username)} ${u.live?'🔴':''} ${u.suspended?'⛔':''} · ${u.followers} ${t('followers')} · ${u.views} ${t('views')}</span><span style="flex:1"></span><button class="btn-dark" onclick="adminSuspend('${esc(u.username)}')">${u.suspended?'Unsuspend':'Suspend'}</button></div>`).join('')}
   <h3>Reports</h3>${d.reports.map((r)=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>@${esc(r.channel)} by @${esc(r.by)}: ${esc(r.reason)} (${esc(r.status)})</span><span style="flex:1"></span>${r.status==='open'?`<button class="btn-dark" onclick="adminResolve('${esc(r.id)}')">Resolve</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}</div>`;
 }
@@ -277,6 +281,8 @@ async function createAd(){ await api('/api/admin/ads',{method:'POST',body:JSON.s
 async function adAction(id,action){ await api(`/api/admin/ads/${id}/${action}`,{method:'POST'}); adminPage(); }
 async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value),qrisData})}); alert(t('saved')); }
 async function promoAction(id,action){ await api(`/api/admin/promotions/${id}/${action}`,{method:'POST'}); adminPage(); }
+async function creditStreamer(){ await api('/api/admin/credit',{method:'POST',body:JSON.stringify({username:document.getElementById('creditUser').value,amount:+document.getElementById('creditAmount').value})}); adminPage(); }
+async function payoutAction(id,action){ await api(`/api/admin/payouts/${id}/${action}`,{method:'POST'}); adminPage(); }
 async function adminSuspend(name){ await api(`/api/admin/users/${name}/suspend`,{method:'POST'}); adminPage(); }
 async function adminResolve(id){ await api(`/api/admin/reports/${id}/resolve`,{method:'POST'}); adminPage(); }
 async function toggleMember(name, price, link) {
@@ -302,7 +308,7 @@ let avatarData = '', bannerData = '';
 function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d;}; img.src=URL.createObjectURL(f); }
 async function dashboard() {
   if (!me) return go('#/login');
-  const [{ categories }, manage, promo] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]})), api('/api/me/promotion').catch(()=>({promotions:[],paymentLink:''}))]);
+  const [{ categories }, manage, promo, payout] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]})), api('/api/me/promotion').catch(()=>({promotions:[],paymentLink:''})), api('/api/me/payout').catch(()=>({balance:0,payouts:[]}))]);
   app.innerHTML = `
     <div class="panel">
       <h2>Dashboard @${esc(me.username)}</h2>
@@ -346,6 +352,12 @@ async function dashboard() {
       <select id="promoDays"><option value="1">1 hari · Rp10.000</option><option value="3">3 hari · Rp25.000</option><option value="7" selected>7 hari · Rp50.000</option><option value="30">30 hari · Rp150.000</option></select>
       <p><button class="btn-green" onclick="requestPromotion()">Minta Promosi</button> ${promo.paymentLink?`<button class="btn-dark" onclick="window.open('${esc(promo.paymentLink)}','_blank')">Bayar Promosi</button>`:''}</p>
       ${promo.promotions.map((x)=>`<p class="muted">${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</p>`).join('')}
+      <h3>Pencairan Saldo Streamer</h3>
+      <p>Saldo platform: <b>Rp${Number(payout.balance||0).toLocaleString('id-ID')}</b></p>
+      <p class="muted">Donasi/membership sing dibayar langsung neng DANA/ShopeePay/GoPay/Bank/QRIS streamer ora perlu dicairna maning. Saldo iki mung kanggo duit sing dititipna/dikumpulna platform.</p>
+      <label>Jumlah pencairan (min Rp50.000)</label><input id="payoutAmount" type="number" value="50000">
+      <p><button class="btn-green" onclick="requestPayout()">Minta Pencairan</button></p>
+      ${payout.payouts.map((x)=>`<p class="muted">Rp${Number(x.amount).toLocaleString('id-ID')} · ${esc(x.method?.type||'')} ${esc(x.method?.number||'')} · ${esc(x.status)}</p>`).join('')}
       <h3>${t('stats')}</h3><p class="muted">${me.views || 0} ${t('views')} · ${me.peakViewers || 0} ${t('peak')} · ${Math.round((me.totalLiveSec || 0)/60)} min live · ${me.followers} ${t('followers')} · ${me.members || 0} ${t('members')}</p>
       <h3>${t('pending')} Membership</h3>${manage.pendingMembers.map((m)=>`<div class="row"><span>@${esc(m.user)} · Rp${Number(m.price||0).toLocaleString('id-ID')}</span><button class="btn-green" onclick="manageAction('memberships','${esc(m.user)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('memberships','${esc(m.user)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
       <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}${d.mediaUrl?`<br><img src="${esc(d.mediaUrl)}" style="max-width:220px;max-height:140px;filter:blur(18px);border-radius:8px">`:''}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
@@ -353,6 +365,7 @@ async function dashboard() {
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
+async function requestPayout(){ await api('/api/me/payout',{method:'POST',body:JSON.stringify({amount:+document.getElementById('payoutAmount').value})}); alert('Pending'); dashboard(); }
 async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink, d.qrisImage); alert('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
 async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
 async function saveChannel() {
