@@ -23,6 +23,7 @@ async function loadMe() {
   document.getElementById('btnAuth').classList.toggle('hidden', !!me);
   document.getElementById('btnOut').classList.toggle('hidden', !me);
   document.getElementById('btnDash').classList.toggle('hidden', !me);
+  document.getElementById('btnLive').classList.toggle('hidden', !me);
   document.getElementById('btnNotif').classList.toggle('hidden', !me);
   document.getElementById('btnAdmin').classList.toggle('hidden', !(me && me.isAdmin));
   document.getElementById('btnNotif').textContent = '🔔' + (me && me.unread ? ' ' + me.unread : '');
@@ -409,6 +410,32 @@ async function regenKey() {
   document.getElementById('skey').textContent = d.streamKey;
 }
 
+async function studioPage() {
+  if (!me) return authPage('login');
+  const [{ categories }] = await Promise.all([api('/api/categories')]);
+  app.innerHTML = `<div class="panel" style="max-width:680px">
+    <h2>🔴 Go Live</h2>
+    <p class="muted">Profil: <b>${esc(me.displayName || me.username)}</b> @${esc(me.username)}</p>
+    <label>${t('liveTitle')}</label><input id="studioTitle" value="${esc(me.title || '')}">
+    <label>${t('category')}</label><select id="studioCategory">${categories.map((c)=>`<option ${c===me.category?'selected':''}>${esc(c)}</option>`).join('')}</select>
+    <p><button class="btn-green" onclick="saveStudio()">Simpan Judul & Kategori</button>
+    <button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">Lihat Channel Saya</button></p>
+    <h3>Cara mulai live dari HP</h3>
+    <ol>
+      <li>Buka aplikasi <b>PRISM Live Studio</b></li>
+      <li>Klik <b>Ready</b>, pilih <b>Custom RTMP</b></li>
+      <li>Server isi: <code>${esc(me.rtmpUrl || '')}</code> <button class="btn-dark" onclick="navigator.clipboard.writeText('${esc(me.rtmpUrl || '')}')">Salin</button></li>
+      <li>Stream Key isi: <code>${esc(me.streamKey || '')}</code> <button class="btn-dark" onclick="navigator.clipboard.writeText('${esc(me.streamKey || '')}')">Salin</button></li>
+      <li>Klik <b>Go Live</b> di PRISM</li>
+    </ol>
+    <p class="muted">Stream key rahasia, aja dibagikna. Nek wis Go Live neng PRISM, channel Mas otomatis tampil LIVE neng beranda Liveky.</p>
+    <p class="err" id="studioErr"></p>
+  </div>`;
+}
+async function saveStudio(){
+  try{ await api('/api/me/channel',{method:'PUT',body:JSON.stringify({title:document.getElementById('studioTitle').value,category:document.getElementById('studioCategory').value})}); document.getElementById('studioErr').style.color='var(--green)'; document.getElementById('studioErr').textContent=t('saved'); }
+  catch(e){ document.getElementById('studioErr').textContent=e.message; }
+}
 async function route() {
   if (ws) { ws.close(); ws = null; }
   clearInterval(hlsTimer);
@@ -417,6 +444,7 @@ async function route() {
   if (h.startsWith('#/login')) { authPage('login'); const q=new URLSearchParams(h.split('?')[1]||''); if(q.get('social')) document.getElementById('err').textContent=q.get('social')==='failed'?t('socialFailed'):t('socialOff'); return; }
   if (h === '#/register') return authPage('register');
   if (h === '#/dashboard') return dashboard();
+  if (h === '#/studio') return studioPage();
   if (h === '#/notifications') return notificationsPage();
   if (h === '#/rules') return rulesPage();
   if (h === '#/admin') return adminPage();
