@@ -77,7 +77,7 @@ async function home(cat = '', q = '') {
     adSlot('home'),
   ]);
   app.innerHTML = `
-    ${!cat && !q && channels.length ? (()=>{const f=channels.find((c)=>c.live); if(!f) return `<section class="hero"><span class="tag">LIVEKY.STREAMING</span><h1>Live langsung dari HP atau PC.</h1><p>Durung ana sing live saiki. Dadi sing pertama live dina iki.</p><p><button class="btn-green" onclick="go('#/studio')">Mulai Live</button></p></section>`;return `<section class="featured" onclick="go('#/channel/${esc(f.username)}')">${f.thumbnail?`<img src="${esc(f.thumbnail)}">`:'<div style="aspect-ratio:16/9;background:linear-gradient(120deg,#052e16,#172554)"></div>'}${f.live?'<span class="badge">LIVE</span>':''}<div class="shade"><h2>${esc(f.title)}</h2><div class="muted">${esc(f.displayName)} · ${esc(f.category)}${f.live?` · ${f.viewers} penonton`:''}</div></div></section>`;})() : ''}
+    ${!cat && !q && channels.length ? (()=>{const f=channels.find((c)=>c.live); if(!f) return `<section class="hero"><span class="tag">LIVEKY.STREAMING</span><h1>Live langsung dari HP atau PC.</h1><p>Belum ada yang live saat ini. Jadilah yang pertama live hari ini.</p><p><button class="btn-green" onclick="go('#/studio')">Mulai Live</button></p></section>`;return `<section class="featured" onclick="go('#/channel/${esc(f.username)}')">${f.thumbnail?`<img src="${esc(f.thumbnail)}">`:'<div style="aspect-ratio:16/9;background:linear-gradient(120deg,#052e16,#172554)"></div>'}${f.live?'<span class="badge">LIVE</span>':''}<div class="shade"><h2>${esc(f.title)}</h2><div class="muted">${esc(f.displayName)} · ${esc(f.category)}${f.live?` · ${f.viewers} penonton`:''}</div></div></section>`;})() : ''}
     <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px;display:none"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
     <div class="cats">
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
@@ -97,7 +97,7 @@ async function home(cat = '', q = '') {
             <div class="muted">${c.avatar ? `<img src="${esc(c.avatar)}" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;object-fit:cover"> ` : ''}@${esc(c.username)} · ${c.followers} ${t('followers')}</div>
             <div class="tag">${esc(c.category)}</div>
           </div>
-        </div>`).join('') || '<p class="muted">Durung ana sing live saiki.</p>'}
+        </div>`).join('') || '<p class="muted">Belum ada yang live saat ini.</p>'}
     </div>`;
 }
 
@@ -106,7 +106,7 @@ function authPage(mode) {
     <div class="panel">
       <h2>${mode === 'register' ? t('register') : t('login')}</h2>
       <p class="muted">${mode === 'register' ? t('regSub') : t('loginSub')}</p>
-      ${mode==='register' ? `<label>Daftar sebagai</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn-green" id="roleViewer" onclick="pickRole('viewer')">Penonton</button><button type="button" class="btn-dark" id="roleStreamer" onclick="pickRole('streamer')">Streamer</button></div><p class="muted" id="roleHint">Penonton: nonton, chat, follow, donasi. Ora ana channel/dashboard.</p><input id="role" type="hidden" value="viewer">` : ''}
+      ${mode==='register' ? `<label>Daftar sebagai</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn-green" id="roleViewer" onclick="pickRole('viewer')">Penonton</button><button type="button" class="btn-dark" id="roleStreamer" onclick="pickRole('streamer')">Streamer</button></div><p class="muted" id="roleHint">Penonton: nonton, chat, follow, donasi. Tidak ada channel/dashboard.</p><input id="role" type="hidden" value="viewer">` : ''}
       <label>Username</label><input id="u" autocomplete="username">
       <label>${t('password')}</label><input id="p" type="password" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}">
       <p class="err" id="err"></p>
@@ -125,11 +125,11 @@ function authPage(mode) {
     </div>`;
 }
 function pickRole(r){ document.getElementById('role').value=r;
-  document.getElementById('roleViewer').className=r==='viewer'?'btn-green':'btn-dark';
-  document.getElementById('roleStreamer').className=r==='streamer'?'btn-green':'btn-dark';
-  document.getElementById('roleHint').textContent=r==='viewer'?'Penonton: nonton, chat, follow, donasi. Ora ana channel/dashboard.':'Streamer: duwe channel, bisa live, dashboard, membership, donasi.';
+  document.getElementById('roleViewer').className=r==='viewer'?'btn-green':'btn-dark'; document.getElementById('roleViewer').style.outline=r==='viewer'?'3px solid #4ade80':'';
+  document.getElementById('roleStreamer').className=r==='streamer'?'btn-green':'btn-dark'; document.getElementById('roleStreamer').style.outline=r==='streamer'?'3px solid #4ade80':'';
+  document.getElementById('roleHint').textContent=r==='viewer'?'Penonton: nonton, chat, follow, donasi. Tidak ada channel/dashboard.':'Streamer: punya channel, bisa live, dashboard, membership, donasi.';
 }
-async function becomeStreamer(){ await api('/api/me/become-streamer',{method:'POST'}); await loadMe(); toast('Saiki kowe streamer'); go('#/studio'); route(); }
+async function becomeStreamer(){ await api('/api/me/become-streamer',{method:'POST'}); await loadMe(); toast('Sekarang kamu streamer'); go('#/studio'); route(); }
 async function doAuth(mode) {
   try {
     await api('/api/' + mode, { method: 'POST', body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value, role: document.getElementById('role')?.value }) });
@@ -381,7 +381,7 @@ function dashTab(name){
 }
 async function dashboard() {
   if (!me) return go('#/login');
-  if (me.role === 'viewer') { app.innerHTML = `<div class="panel"><h2>Kowe penonton</h2><p class="muted">Akun penonton ora duwe dashboard. Nek pengin live, upgrade dadi streamer dhisik.</p><button class="btn-green" onclick="becomeStreamer()">Dadi Streamer</button></div>`; return; }
+  if (me.role === 'viewer') { app.innerHTML = `<div class="panel"><h2>Kamu penonton</h2><p class="muted">Akun penonton tidak punya dashboard. Kalau ingin live, upgrade jadi streamer dulu.</p><button class="btn-green" onclick="becomeStreamer()">Jadi Streamer</button></div>`; return; }
   const [{ categories }, manage, promo, payout] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]})), api('/api/me/promotion').catch(()=>({promotions:[],paymentLink:''})), api('/api/me/payout').catch(()=>({balance:0,payouts:[]}))]);
   app.innerHTML = `
     <div class="panel">
@@ -470,14 +470,14 @@ async function dashboard() {
       <h3>Analytics</h3><p class="muted">Views ${me.views||0} · Peak ${me.peakViewers||0} · Live total ${Math.round((me.totalLiveSec||0)/60)} menit · Followers ${me.followers||0} · Members ${manage.members.length} · Donasi disetujui Rp${manage.donations.filter((d)=>d.status==='approved').reduce((n,d)=>n+(d.amount||0),0).toLocaleString('id-ID')}</p>
       <h3>Tarik Saldo</h3>
       <p>Saldo platform: <b>Rp${Number(payout.balance||0).toLocaleString('id-ID')}</b></p>
-      <p class="muted">Mung nek ana saldo neng platform. Donasi sing mlebu langsung neng DANA/QRIS-mu ora perlu ditarik sekang kene.</p>
+      <p class="muted">Hanya jika ada saldo di platform. Donasi yang masuk langsung ke DANA/QRIS kamu tidak perlu ditarik dari sini.</p>
       <label>Jumlah pencairan (min Rp50.000)</label><input id="payoutAmount" type="number" value="50000">
       <p><button class="btn-green" onclick="requestPayout()">Minta Pencairan</button></p>
       ${payout.payouts.map((x)=>`<p class="muted">Rp${Number(x.amount).toLocaleString('id-ID')} · ${esc(x.method?.type||'')} ${esc(x.method?.number||'')} · ${esc(x.status)}</p>`).join('')}
       <h3>${t('stats')}</h3><p class="muted">${me.views || 0} ${t('views')} · ${me.peakViewers || 0} ${t('peak')} · ${Math.round((me.totalLiveSec || 0)/60)} min live · ${me.followers} ${t('followers')} · ${me.members || 0} ${t('members')}</p>
       <h3>${t('pending')} Membership</h3>${manage.pendingMembers.map((m)=>`<div class="row"><span>@${esc(m.user)} · Rp${Number(m.price||0).toLocaleString('id-ID')}</span><button class="btn-green" onclick="manageAction('memberships','${esc(m.user)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('memberships','${esc(m.user)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
       <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}${d.mediaUrl?`<br><img src="${esc(d.mediaUrl)}" style="max-width:220px;max-height:140px;filter:blur(18px);border-radius:8px">`:''}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
-      <h3>Alert Donasi</h3><p class="muted">Notifikasi donasi otomatis tampil neng channel. Pengaturan teknis mung kanggo OBS, abaikan nek ora nganggo OBS.</p><details><summary class="muted">Pengaturan OBS</summary><p class="muted">POST /api/alerts/${esc(me.username)}<br>Header x-alert-token: <code>${esc(manage.alertToken || '')}</code></p></details>
+      <h3>Alert Donasi</h3><p class="muted">Notifikasi donasi otomatis tampil di channel. Pengaturan teknis hanya untuk OBS, abaikan jika tidak memakai OBS.</p><details><summary class="muted">Pengaturan OBS</summary><p class="muted">POST /api/alerts/${esc(me.username)}<br>Header x-alert-token: <code>${esc(manage.alertToken || '')}</code></p></details>
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
