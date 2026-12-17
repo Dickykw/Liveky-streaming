@@ -72,14 +72,14 @@ async function home(cat = '', q = '') {
     adSlot('home'),
   ]);
   app.innerHTML = `
-    ${!cat && !q ? `<section class="hero"><span class="tag">LIVEKY.STREAMING</span><h1>Nonton live, chat, dan dukung streamer Indonesia.</h1><p>Live langsung dari HP atau PC, tanpa aplikasi pihak ketiga. Temukan channel yang sedang live atau mulai siaranmu sendiri.</p><p><button class="btn-green" onclick="go('#/studio')">Mulai Live</button> <button class="btn-dark" onclick="document.getElementById('searchBox')?.focus()">Telusuri Channel</button></p></section>` : ''}
+    ${!cat && !q && channels.length ? (()=>{const f=channels.find((c)=>c.live)||channels[0];return `<section class="featured" onclick="go('#/channel/${esc(f.username)}')">${f.thumbnail?`<img src="${esc(f.thumbnail)}">`:'<div style="aspect-ratio:16/9;background:linear-gradient(120deg,#052e16,#172554)"></div>'}${f.live?'<span class="badge">LIVE</span>':''}<div class="shade"><h2>${esc(f.title)}</h2><div class="muted">${esc(f.displayName)} · ${esc(f.category)}${f.live?` · ${f.viewers} penonton`:''}</div></div></section>`;})() : ''}
     <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
     <div class="cats">
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
       ${categories.map((c) => `<button class="${cat === c ? 'on' : ''}" onclick="home('${esc(c)}')">${esc(c)}</button>`).join('')}
     </div>
     ${adsHtml}
-    <h2>${cat ? esc(cat) : 'Channel'} ${channels.some((c) => c.live) ? '— '+t('liveNow') : ''}</h2>
+    <h2>${cat ? esc(cat) : 'Live untukmu'} ${channels.some((c) => c.live) ? '— '+t('liveNow') : ''}</h2>
     <div class="grid">
       ${channels.map((c) => `
         <div class="card" onclick="go('#/channel/${esc(c.username)}')">
@@ -147,8 +147,8 @@ async function channelPage(name) {
         </div>
         <p class="muted" id="liveState">${c.live ? t('live') : t('offline')}</p>
         ${c.bio ? `<p>${esc(c.bio)}</p>` : ''}
-        <p>${[['youtube','YouTube'],['x','X'],['tiktok','TikTok'],['facebook','Facebook'],['instagram','Instagram']].filter(([k])=>c.socials?.[k]).map(([k,n])=>`<a class="tag" href="${esc(c.socials[k])}" target="_blank" rel="noopener">${n}</a>`).join(' ')}
-        ${[['saweria','Saweria'],['trakteer','Trakteer'],['bagibagi','BagiBagi'],['sociabuzz','Sociabuzz'],['qris','QRIS']].filter(([k])=>c.donationLinks?.[k]).map(([k,n])=>`<a class="tag" href="${esc(c.donationLinks[k])}" target="_blank" rel="noopener">Donasi ${n}</a>`).join(' ')}</p>
+        <div class="chipRow">${[['youtube','YouTube'],['x','X'],['tiktok','TikTok'],['facebook','Facebook'],['instagram','Instagram']].filter(([k])=>c.socials?.[k]).map(([k,n])=>`<a class="tag" href="${esc(c.socials[k])}" target="_blank" rel="noopener">${n}</a>`).join(' ')}
+        ${[['saweria','Saweria'],['trakteer','Trakteer'],['bagibagi','BagiBagi'],['sociabuzz','Sociabuzz'],['qris','QRIS']].filter(([k])=>c.donationLinks?.[k]).map(([k,n])=>`<a class="tag" href="${esc(c.donationLinks[k])}" target="_blank" rel="noopener">Donasi ${n}</a>`).join(' ')}</div>
         ${c.raidTarget ? `<p class="muted">Raid/host: <a href="#/channel/${esc(c.raidTarget)}">@${esc(c.raidTarget)}</a></p>` : ''}
         <div id="pollBox"></div>
         ${(c.paymentMethods || []).length ? `<p class="muted">Pembayaran: ${c.paymentMethods.map((m)=>esc(m.type)).join(' · ')}</p>` : ''}
@@ -375,7 +375,19 @@ async function dashboard() {
         <button data-tab="moderasi" onclick="dashTab('moderasi')">Moderasi</button>
       </div>
       <p><button class="btn-green" onclick="saveChannel()">Simpan Perubahan</button> <button class="btn-dark" onclick="go('#/studio')">Stream Manager</button></p>
-      <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
+      <div class="statGrid">
+        <div class="statCard"><small>Penonton</small><b>${me.viewers || 0}</b><small>${me.live ? 'Sedang live' : 'Offline'}</small></div>
+        <div class="statCard"><small>Pengikut</small><b>${me.followers || 0}</b><small>@${esc(me.username)}</small></div>
+        <div class="statCard"><small>Member</small><b>${me.members || 0}</b><small>Member aktif</small></div>
+        <div class="statCard"><small>Saldo</small><b>Rp${Number(payout.balance || 0).toLocaleString('id-ID')}</b><small>Saldo platform</small></div>
+      </div>
+      <div class="menuList">
+        <button onclick="dashTab('ringkasan')"><span>Analitik Lengkap</span><span>›</span></button>
+        <button onclick="go('#/studio')"><span>Kelola Stream</span><span>›</span></button>
+        <button onclick="dashTab('pendapatan')"><span>Duit & Donasi</span><span>›</span></button>
+        <button onclick="dashTab('moderasi')"><span>Pengaturan Moderasi</span><span>›</span></button>
+        <button onclick="dashTab('profil')"><span>Pengaturan Akun</span><span>›</span></button>
+      </div>
       <h3>${t('profile')}</h3>
       <label>${t('displayName')}</label><input id="displayName" value="${esc(me.displayName || '')}">
       <label>${t('bio')}</label><textarea id="bio" rows="3" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(me.bio || '')}</textarea>
