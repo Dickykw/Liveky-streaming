@@ -289,7 +289,7 @@ function publicChannel(u, me) {
     memberPrice: u.memberPrice || 0, memberLink: u.memberLink || '', memberOnlyChat: !!u.memberOnlyChat,
     hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
     displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
-    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
+    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], qrisImage: u.qrisImage || '', thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
     nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
     promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
     isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
@@ -411,6 +411,14 @@ const server = http.createServer(async (req, res) => {
           me[kind] = '/uploads/' + fn + '?t=' + Date.now();
         } else if (body[kind] != null) me[kind] = cleanUrl(body[kind]);
       }
+      if (body.qrisData) {
+        const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.qrisData));
+        if (!m || m[2].length > 2500000) return send(res, 400, { error: 'QRIS image too large or invalid.' });
+        const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+        const fn = `${me.username}-qris.${ext}`;
+        fs.writeFileSync(path.join(UPLOAD_DIR, fn), Buffer.from(m[2], 'base64'));
+        me.qrisImage = '/uploads/' + fn + '?t=' + Date.now();
+      }
       saveDb();
       return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, antiBot: me.antiBot !== false, totalLiveSec: me.totalLiveSec || 0 });
     }
@@ -517,7 +525,7 @@ const server = http.createServer(async (req, res) => {
       const days = [1,3,7,30].includes(+body.days) ? +body.days : 7;
       const rec = { id: crypto.randomBytes(6).toString('hex'), channel: me.username, days, price: packages[days], status: 'pending', at: Date.now() };
       db.promotions.unshift(rec); saveDb();
-      return send(res, 201, { ok: true, promotion: rec, paymentLink: db.settings.promotionPaymentLink || '', paymentMethods: db.settings.paymentMethods || [] });
+      return send(res, 201, { ok: true, promotion: rec, paymentLink: db.settings.promotionPaymentLink || '', paymentMethods: db.settings.paymentMethods || [], qrisImage: db.settings.qrisImage || '' });
     }
     if (p === '/api/me/promotion' && req.method === 'GET') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
@@ -551,6 +559,14 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (body.promotionPaymentLink != null) db.settings.promotionPaymentLink = cleanUrl(body.promotionPaymentLink);
       if (body.paymentMethods != null) db.settings.paymentMethods = cleanPaymentMethods(body.paymentMethods);
+      if (body.qrisData) {
+        const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.qrisData));
+        if (!m || m[2].length > 2500000) return send(res, 400, { error: 'QRIS image too large or invalid.' });
+        const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+        const fn = 'owner-qris.' + ext;
+        fs.writeFileSync(path.join(UPLOAD_DIR, fn), Buffer.from(m[2], 'base64'));
+        db.settings.qrisImage = '/uploads/' + fn + '?t=' + Date.now();
+      }
       saveDb(); return send(res, 200, { ok: true, settings: db.settings });
     }
     const promoMatch = /^\/api\/admin\/promotions\/([a-z0-9]+)\/(approve|reject)$/.exec(p);

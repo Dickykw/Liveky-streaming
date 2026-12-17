@@ -188,7 +188,15 @@ function pickItem(kind, e) {
 const PAY_TYPES = ['DANA','ShopeePay','GoPay','OVO','Bank','QRIS','Saweria','Trakteer','Lainnya'];
 function paymentMethodsText(methods) { return (methods || []).map((m)=>[m.type,m.number,m.name,m.link].join(' | ')).join('\n'); }
 function parsePaymentMethods(text) { return String(text || '').split('\n').map((line)=>{const [type,number,name,link]=line.split('|').map((x)=>(x||'').trim()); return {type:PAY_TYPES.includes(type)?type:'Lainnya',number,name,link};}).filter((m)=>m.number||m.link); }
-function showPaymentMethods(title, methods, link) {
+let qrisData = '';
+function readQris(input) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const sc=Math.min(1,900/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); qrisData=c.toDataURL('image/jpeg',.88);}; img.src=URL.createObjectURL(f); }
+function showPaymentMethods(title, methods, link, qrisImage) {
+  if (qrisImage) {
+    const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;background:#000c;z-index:99;display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML=`<div style="background:var(--card);border-radius:14px;padding:16px;max-width:420px;max-height:92vh;overflow:auto;text-align:center"><h3>${esc(title)}</h3><img src="${esc(qrisImage)}" style="width:100%;border-radius:10px"><p>${(methods||[]).map((m)=>esc(m.type)+': '+esc(m.number||'')+' '+esc(m.name||'')).join('<br>')}</p><button class="btn-green" onclick="this.closest('div').parentElement.remove()">Tutup</button></div>`;
+    document.body.appendChild(d); return;
+  }
   const lines = (methods || []).map((m)=>`${m.type}: ${m.number || ''} ${m.name ? '('+m.name+')' : ''} ${m.link || ''}`).join('\n');
   alert(title + '\n\n' + (lines || link || 'Metode pembayaran belum dipasang.'));
 }
@@ -214,7 +222,7 @@ async function clipVod(id) {
 }
 async function donate(name, link) {
   if (!me) return go('#/login');
-  showPaymentMethods(t('donate'), window.currentChannel?.paymentMethods, link); if (link) window.open(link, '_blank');
+  showPaymentMethods(t('donate'), window.currentChannel?.paymentMethods, link, window.currentChannel?.qrisImage); if (link) window.open(link, '_blank');
   const amount = prompt(t('donate') + ' Rp', '10000'); if (!amount) return;
   const message = prompt('Message / Pesan', '') || '';
   const mediaUrl = prompt('Link gambar/video donasi (opsional, tampil blur maks 5 detik)', '') || '';
@@ -258,6 +266,7 @@ async function adminPage() {
   <h3>Promosi Channel</h3>
   <label>Metode pembayaran ke pemilik (satu baris satu metode)</label>
   <textarea id="ownerPaymentMethods" rows="6" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px" placeholder="DANA | 08xxxxxxxxxx | Nama&#10;ShopeePay | 08xxxxxxxxxx | Nama&#10;GoPay | 08xxxxxxxxxx | Nama&#10;Bank BCA | 1234567890 | Nama&#10;QRIS | | Nama | https://link-qris">${esc(paymentMethodsText(d.settings?.paymentMethods))}</textarea>
+  <label>Gambar QRIS pemilik</label><input type="file" accept="image/*" onchange="readQris(this)">
   <label>Link pembayaran promosi ke pemilik</label><input id="promoPayLink" value="${esc(d.settings?.promotionPaymentLink || '')}" placeholder="https://saweria.co/...">
   <p><button class="btn-dark" onclick="saveAdminSettings()">Simpan Link Pembayaran</button></p>
   ${(d.promotions||[]).map((x)=>`<div class="row"><span>@${esc(x.channel)} · ${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</span><span style="flex:1"></span>${x.status==='pending'?`<button class="btn-green" onclick="promoAction('${esc(x.id)}','approve')">Setujui</button><button class="btn-dark" onclick="promoAction('${esc(x.id)}','reject')">Tolak</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}
@@ -266,7 +275,7 @@ async function adminPage() {
 }
 async function createAd(){ await api('/api/admin/ads',{method:'POST',body:JSON.stringify({title:document.getElementById('adTitle').value,imageUrl:document.getElementById('adImage').value,linkUrl:document.getElementById('adLink').value,placement:document.getElementById('adPlacement').value,price:+document.getElementById('adPrice').value,days:+document.getElementById('adDays').value})}); adminPage(); }
 async function adAction(id,action){ await api(`/api/admin/ads/${id}/${action}`,{method:'POST'}); adminPage(); }
-async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value)})}); alert(t('saved')); }
+async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value,paymentMethods:parsePaymentMethods(document.getElementById('ownerPaymentMethods').value),qrisData})}); alert(t('saved')); }
 async function promoAction(id,action){ await api(`/api/admin/promotions/${id}/${action}`,{method:'POST'}); adminPage(); }
 async function adminSuspend(name){ await api(`/api/admin/users/${name}/suspend`,{method:'POST'}); adminPage(); }
 async function adminResolve(id){ await api(`/api/admin/reports/${id}/resolve`,{method:'POST'}); adminPage(); }
@@ -274,7 +283,7 @@ async function toggleMember(name, price, link) {
   if (!me) return go('#/login');
   const btn = document.getElementById('memberBtn');
   const joining = !btn.textContent.includes('✓');
-  if (joining && price > 0) { showPaymentMethods('Pembayaran Membership Rp' + Number(price).toLocaleString('id-ID'), window.currentChannel?.paymentMethods, link); if (link) window.open(link, '_blank'); }
+  if (joining && price > 0) { showPaymentMethods('Pembayaran Membership Rp' + Number(price).toLocaleString('id-ID'), window.currentChannel?.paymentMethods, link, window.currentChannel?.qrisImage); if (link) window.open(link, '_blank'); }
   try {
     const c = await api(`/api/channels/${name}/membership`, { method: 'POST' });
     btn.textContent = c.isMember ? t('member') : c.memberPending ? t('pending') : t('joinMember') + (c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : '');
@@ -310,6 +319,7 @@ async function dashboard() {
       <label>Metode pembayaran membership/donasi (satu baris satu metode)</label>
       <textarea id="paymentMethods" rows="5" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px" placeholder="DANA | 08xxxxxxxxxx | Nama&#10;ShopeePay | 08xxxxxxxxxx | Nama&#10;GoPay | 08xxxxxxxxxx | Nama&#10;Bank BCA | 1234567890 | Nama&#10;QRIS | | Nama | https://link-qris">${esc(paymentMethodsText(me.paymentMethods))}</textarea>
       <p class="muted">Pilihan: DANA, ShopeePay, GoPay, OVO, Bank, QRIS, Saweria, Trakteer. Nomor yang ditulis akan tampil ke pembayar.</p>
+      <label>Gambar QRIS</label><input type="file" accept="image/*" onchange="readQris(this)">
       <label>${t('donationLink')}</label><input id="donationLink" value="${esc(me.donationLink || '')}" placeholder="https://saweria.co/...">
       <label>${t('schedule')}</label><input id="nextLiveAt" type="datetime-local" value="${esc((me.nextLiveAt || '').slice(0,16))}">
       <label>${t('scheduleTitle')}</label><input id="nextLiveTitle" value="${esc(me.nextLiveTitle || '')}">
@@ -343,7 +353,7 @@ async function dashboard() {
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
-async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink); alert('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
+async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink, d.qrisImage); alert('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
 async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
 async function saveChannel() {
   try {
@@ -351,7 +361,7 @@ async function saveChannel() {
       displayName:document.getElementById('displayName').value,bio:document.getElementById('bio').value,socialLinks:document.getElementById('socialLinks').value,
       donationLink:document.getElementById('donationLink').value,paymentMethods:parsePaymentMethods(document.getElementById('paymentMethods').value),nextLiveAt:document.getElementById('nextLiveAt').value,nextLiveTitle:document.getElementById('nextLiveTitle').value,
       moderators:document.getElementById('moderators').value,bannedWords:document.getElementById('bannedWords').value,slowMode:+document.getElementById('slowMode').value,antiBot:document.getElementById('antiBot').checked,
-      avatarData,bannerData }) });
+      avatarData,bannerData,qrisData }) });
     document.getElementById('err').style.color = 'var(--green)';
     document.getElementById('err').textContent = t('saved');
   } catch (e) { document.getElementById('err').textContent = e.message; }
