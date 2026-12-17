@@ -352,10 +352,9 @@ async function dashboard() {
     <div class="panel">
       <h2>Dashboard @${esc(me.username)}</h2>
       <div class="dashTabs">
-        <button data-tab="semua" class="on" onclick="dashTab('semua')">Semua</button>
-        <button data-tab="ringkasan" onclick="dashTab('ringkasan')">Ringkasan</button>
-        <button data-tab="pendapatan" onclick="dashTab('pendapatan')">Pendapatan</button>
-        <button data-tab="profil" onclick="dashTab('profil')">Profil & Pengaturan</button>
+        <button data-tab="ringkasan" class="on" onclick="dashTab('ringkasan')">Ringkasan</button>
+        <button data-tab="pendapatan" onclick="dashTab('pendapatan')">Duit</button>
+        <button data-tab="profil" onclick="dashTab('profil')">Profil</button>
         <button data-tab="moderasi" onclick="dashTab('moderasi')">Moderasi</button>
       </div>
       <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
@@ -533,7 +532,7 @@ async function route() {
   if (h === '#/' || h === '#') return home();
   if (h.startsWith('#/login')) { authPage('login'); const q=new URLSearchParams(h.split('?')[1]||''); if(q.get('social')) document.getElementById('err').textContent=q.get('social')==='failed'?t('socialFailed'):t('socialOff'); return; }
   if (h === '#/register') return authPage('register');
-  if (h === '#/dashboard') return dashboard();
+  if (h === '#/dashboard') return dashboard().then(()=>dashTab('ringkasan'));
   if (h === '#/settings') return dashboard().then(()=>dashTab('profil'));
   if (h === '#/studio') return studioPage();
   if (h === '#/notifications') return notificationsPage();
