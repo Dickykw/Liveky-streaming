@@ -29,10 +29,15 @@ async function loadMe() {
 }
 async function logout() { await api('/api/logout', { method: 'POST' }); await loadMe(); go('#/'); route(); }
 
+async function adSlot(placement) {
+  const d = await api('/api/ads?placement=' + placement).catch(()=>({ads:[]}));
+  return d.ads.map((a)=>`<a href="${esc(a.linkUrl || '#')}" target="_blank" rel="noopener sponsored" style="display:block;margin:12px 0;text-decoration:none;color:var(--text)"><div class="card"><div class="body"><span class="tag">Sponsored</span><h3>${esc(a.title)}</h3>${a.imageUrl?`<img src="${esc(a.imageUrl)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:8px">`:''}</div></div></a>`).join('');
+}
 async function home(cat = '', q = '') {
-  const [{ channels }, { categories }] = await Promise.all([
+  const [{ channels }, { categories }, adsHtml] = await Promise.all([
     api('/api/channels?' + new URLSearchParams({ ...(cat ? {category: cat} : {}), ...(q ? {q} : {}) })),
     api('/api/categories'),
+    adSlot('home'),
   ]);
   app.innerHTML = `
     <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
@@ -40,12 +45,13 @@ async function home(cat = '', q = '') {
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
       ${categories.map((c) => `<button class="${cat === c ? 'on' : ''}" onclick="home('${esc(c)}')">${esc(c)}</button>`).join('')}
     </div>
+    ${adsHtml}
     <h2>${cat ? esc(cat) : 'Channel'} ${channels.some((c) => c.live) ? '— '+t('liveNow') : ''}</h2>
     <div class="grid">
       ${channels.map((c) => `
         <div class="card" onclick="go('#/channel/${esc(c.username)}')">
           <div class="thumb">${c.thumbnail ? `<img src="${esc(c.thumbnail)}" style="width:100%;height:100%;object-fit:cover">` : esc(c.username[0].toUpperCase())}
-            ${c.live ? '<span class="badge">LIVE</span>' : ''}
+            ${c.live ? '<span class="badge">LIVE</span>' : ''}${c.promoted ? '<span class="badge" style="left:auto;right:8px;background:var(--green);color:var(--green-d)">PROMOTED</span>' : ''}
             ${c.live ? `<span class="viewers">👁 ${c.viewers} ${t('viewers')}</span>` : ''}
           </div>
           <div class="body">
@@ -141,6 +147,7 @@ async function channelPage(name) {
     document.getElementById('liveState').textContent = fresh.live ? t('live') : t('offline');
     if (fresh.live && !video.src) tryPlay();
   }, 8000);
+  adSlot('channel').then((h)=>{const b=document.getElementById('mediaBox'); if(b&&h)b.insertAdjacentHTML('beforebegin',h);});
   loadMedia(name);
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?channel=${encodeURIComponent(name)}`);
   ws.onmessage = (ev) => {
@@ -232,9 +239,24 @@ async function adminPage() {
   if (!d) return;
   app.innerHTML = `<div style="max-width:900px;margin:auto"><h2>${t('admin')}</h2>
   <p>${d.stats.users} users · ${d.stats.live} live · ${d.stats.reports} reports · ${d.stats.members} memberships · ${d.stats.donations} donations</p>
+  <h3>Penghasilan Pemilik</h3><p>Iklan Rp${Number(d.revenue?.ads||0).toLocaleString('id-ID')} · Promosi Rp${Number(d.revenue?.promotions||0).toLocaleString('id-ID')} · Total Rp${Number((d.revenue?.ads||0)+(d.revenue?.promotions||0)).toLocaleString('id-ID')}</p>
+  <h3>Iklan</h3>
+  <label>Judul iklan</label><input id="adTitle"><label>URL gambar</label><input id="adImage"><label>URL tujuan</label><input id="adLink">
+  <label>Penempatan</label><select id="adPlacement"><option value="home">Beranda</option><option value="channel">Halaman channel</option></select>
+  <label>Harga dibayar (Rp)</label><input id="adPrice" type="number" value="100000"><label>Durasi hari</label><input id="adDays" type="number" value="30">
+  <p><button class="btn-green" onclick="createAd()">Pasang Iklan</button></p>
+  ${(d.ads||[]).map((a)=>`<div class="row"><span>${esc(a.title)} · ${esc(a.placement)} · Rp${Number(a.price||0).toLocaleString('id-ID')} · ${a.active?'aktif':'nonaktif'} · s/d ${new Date(a.endsAt).toLocaleDateString()}</span><span style="flex:1"></span><button class="btn-dark" onclick="adAction('${esc(a.id)}','toggle')">${a.active?'Matikan':'Aktifkan'}</button><button class="btn-dark" onclick="adAction('${esc(a.id)}','delete')">Hapus</button></div>`).join('')}
+  <h3>Promosi Channel</h3>
+  <label>Link pembayaran promosi ke pemilik</label><input id="promoPayLink" value="${esc(d.settings?.promotionPaymentLink || '')}" placeholder="https://saweria.co/...">
+  <p><button class="btn-dark" onclick="saveAdminSettings()">Simpan Link Pembayaran</button></p>
+  ${(d.promotions||[]).map((x)=>`<div class="row"><span>@${esc(x.channel)} · ${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</span><span style="flex:1"></span>${x.status==='pending'?`<button class="btn-green" onclick="promoAction('${esc(x.id)}','approve')">Setujui</button><button class="btn-dark" onclick="promoAction('${esc(x.id)}','reject')">Tolak</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}
   <h3>Users</h3>${d.users.map((u)=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>@${esc(u.username)} ${u.live?'🔴':''} ${u.suspended?'⛔':''} · ${u.followers} ${t('followers')} · ${u.views} ${t('views')}</span><span style="flex:1"></span><button class="btn-dark" onclick="adminSuspend('${esc(u.username)}')">${u.suspended?'Unsuspend':'Suspend'}</button></div>`).join('')}
   <h3>Reports</h3>${d.reports.map((r)=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>@${esc(r.channel)} by @${esc(r.by)}: ${esc(r.reason)} (${esc(r.status)})</span><span style="flex:1"></span>${r.status==='open'?`<button class="btn-dark" onclick="adminResolve('${esc(r.id)}')">Resolve</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}</div>`;
 }
+async function createAd(){ await api('/api/admin/ads',{method:'POST',body:JSON.stringify({title:document.getElementById('adTitle').value,imageUrl:document.getElementById('adImage').value,linkUrl:document.getElementById('adLink').value,placement:document.getElementById('adPlacement').value,price:+document.getElementById('adPrice').value,days:+document.getElementById('adDays').value})}); adminPage(); }
+async function adAction(id,action){ await api(`/api/admin/ads/${id}/${action}`,{method:'POST'}); adminPage(); }
+async function saveAdminSettings(){ await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({promotionPaymentLink:document.getElementById('promoPayLink').value})}); alert(t('saved')); }
+async function promoAction(id,action){ await api(`/api/admin/promotions/${id}/${action}`,{method:'POST'}); adminPage(); }
 async function adminSuspend(name){ await api(`/api/admin/users/${name}/suspend`,{method:'POST'}); adminPage(); }
 async function adminResolve(id){ await api(`/api/admin/reports/${id}/resolve`,{method:'POST'}); adminPage(); }
 async function toggleMember(name, price, link) {
@@ -260,7 +282,7 @@ let avatarData = '', bannerData = '';
 function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d;}; img.src=URL.createObjectURL(f); }
 async function dashboard() {
   if (!me) return go('#/login');
-  const [{ categories }, manage] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]}))]);
+  const [{ categories }, manage, promo] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]})), api('/api/me/promotion').catch(()=>({promotions:[],paymentLink:''}))]);
   app.innerHTML = `
     <div class="panel">
       <h2>Dashboard @${esc(me.username)}</h2>
@@ -295,6 +317,11 @@ async function dashboard() {
       <p>Stream key: <code id="skey">${esc(me.streamKey)}</code></p>
       <p class="muted">${t('keySecret')}</p>
       <button class="btn-dark" onclick="regenKey()">${t('regen')}</button>
+      <h3>Promosi Channel Berbayar</h3>
+      <p class="muted">${me.promotedUntil && me.promotedUntil > Date.now() ? 'Promoted sampai ' + new Date(me.promotedUntil).toLocaleString() : 'Channel tampil di urutan atas beranda + label PROMOTED.'}</p>
+      <select id="promoDays"><option value="1">1 hari · Rp10.000</option><option value="3">3 hari · Rp25.000</option><option value="7" selected>7 hari · Rp50.000</option><option value="30">30 hari · Rp150.000</option></select>
+      <p><button class="btn-green" onclick="requestPromotion()">Minta Promosi</button> ${promo.paymentLink?`<button class="btn-dark" onclick="window.open('${esc(promo.paymentLink)}','_blank')">Bayar Promosi</button>`:''}</p>
+      ${promo.promotions.map((x)=>`<p class="muted">${x.days} hari · Rp${Number(x.price).toLocaleString('id-ID')} · ${esc(x.status)}</p>`).join('')}
       <h3>${t('stats')}</h3><p class="muted">${me.views || 0} ${t('views')} · ${me.peakViewers || 0} ${t('peak')} · ${Math.round((me.totalLiveSec || 0)/60)} min live · ${me.followers} ${t('followers')} · ${me.members || 0} ${t('members')}</p>
       <h3>${t('pending')} Membership</h3>${manage.pendingMembers.map((m)=>`<div class="row"><span>@${esc(m.user)} · Rp${Number(m.price||0).toLocaleString('id-ID')}</span><button class="btn-green" onclick="manageAction('memberships','${esc(m.user)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('memberships','${esc(m.user)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
       <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}${d.mediaUrl?`<br><img src="${esc(d.mediaUrl)}" style="max-width:220px;max-height:140px;filter:blur(18px);border-radius:8px">`:''}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
@@ -302,6 +329,7 @@ async function dashboard() {
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
+async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); alert('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
 async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
 async function saveChannel() {
   try {

@@ -23,14 +23,15 @@ const CATEGORIES = ['Just Chatting', 'IRL', 'GTA V', 'Free Fire', 'Mobile Legend
 [HLS_DIR, UPLOAD_DIR, THUMB_DIR, MEDIA_DIR].forEach((d) => fs.mkdirSync(d, { recursive: true }));
 
 // ---------- database JSON entheng ----------
-let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [] };
+let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [], ads: [], promotions: [], settings: {} };
 if (fs.existsSync(DB_FILE)) { try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* mulai anyar */ } }
-for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation']) if (!Array.isArray(db[k])) db[k] = [];
+for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation','ads','promotions']) if (!Array.isArray(db[k])) db[k] = [];
 for (const u of db.users) { u.moderators ||= []; u.bannedWords ||= ''; u.slowMode ||= 0; if (u.antiBot == null) u.antiBot = true; u.views ||= 0; u.peakViewers ||= 0; u.totalLiveSec ||= 0; }
 if (db.users.length && !db.users.some((u) => u.isAdmin)) db.users.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))[0].isAdmin = true;
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || '').toLowerCase();
 const isAdmin = (u) => !!u && (!!u.isAdmin || (ADMIN_USERNAME && u.username === ADMIN_USERNAME));
 const activeMember = (channel, username) => db.memberships.some((m) => m.channel === channel && m.user === username && m.status !== 'pending' && (!m.expiresAt || m.expiresAt > Date.now()));
+db.settings ||= {};
 const cleanUrl = (v) => /^https:\/\//.test(String(v || '')) ? String(v).slice(0, 500) : '';
 let saveTimer = null;
 function saveDb() {
@@ -286,6 +287,7 @@ function publicChannel(u, me) {
     displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
     socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
     nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
+    promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
     isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
   };
 }
@@ -343,7 +345,7 @@ const server = http.createServer(async (req, res) => {
       let list = db.users.filter((u) => !u.suspended || isAdmin(me) || (me && me.username === u.username)).map((u) => publicChannel(u, me));
       if (cat) list = list.filter((c) => c.category === cat);
       if (q) list = list.filter((c) => [c.username, c.displayName, c.title, c.bio, c.category].join(' ').toLowerCase().includes(q));
-      list.sort((a, b) => (b.live - a.live) || (b.viewers - a.viewers) || (b.followers - a.followers));
+      list.sort((a, b) => (b.promoted - a.promoted) || (b.live - a.live) || (b.viewers - a.viewers) || (b.followers - a.followers));
       return send(res, 200, { channels: list });
     }
     const chMatch = /^\/api\/channels\/([a-z0-9_]+)(\/follow)?$/.exec(p);
@@ -497,10 +499,66 @@ const server = http.createServer(async (req, res) => {
       broadcast(target.username, { type: 'donation', from: rec.from, amount: rec.amount, message: rec.message, mediaUrl: cleanUrl(body.mediaUrl) });
       return send(res, 201, { ok: true });
     }
+
+    if (p === '/api/ads' && req.method === 'GET') {
+      const placement = url.searchParams.get('placement') || 'home';
+      const now = Date.now();
+      return send(res, 200, { ads: db.ads.filter((a) => a.active && a.placement === placement && (!a.endsAt || a.endsAt > now)).slice(0, 3) });
+    }
+    if (p === '/api/me/promotion' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      const packages = { 1: 10000, 3: 25000, 7: 50000, 30: 150000 };
+      const days = [1,3,7,30].includes(+body.days) ? +body.days : 7;
+      const rec = { id: crypto.randomBytes(6).toString('hex'), channel: me.username, days, price: packages[days], status: 'pending', at: Date.now() };
+      db.promotions.unshift(rec); saveDb();
+      return send(res, 201, { ok: true, promotion: rec, paymentLink: db.settings.promotionPaymentLink || '' });
+    }
+    if (p === '/api/me/promotion' && req.method === 'GET') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      return send(res, 200, { promotions: db.promotions.filter((x) => x.channel === me.username).slice(0, 20), paymentLink: db.settings.promotionPaymentLink || '', promotedUntil: me.promotedUntil || null });
+    }
     if (p === '/api/admin' && req.method === 'GET') {
       if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
       return send(res, 200, { stats: { users: db.users.length, live: db.users.filter((u) => isLive(u.username)).length, reports: db.reports.filter((r) => r.status === 'open').length, members: db.memberships.length, donations: db.donations.length },
-        users: db.users.map((u) => ({ ...publicChannel(u, me), createdAt: u.createdAt, isAdmin: isAdmin(u) })), reports: db.reports.slice(0, 100) });
+        users: db.users.map((u) => ({ ...publicChannel(u, me), createdAt: u.createdAt, isAdmin: isAdmin(u) })), reports: db.reports.slice(0, 100),
+        ads: db.ads, promotions: db.promotions.slice(0, 100), settings: db.settings,
+        revenue: { ads: db.ads.reduce((n,a)=>n+(a.price||0),0), promotions: db.promotions.filter((x)=>x.status==='approved').reduce((n,x)=>n+(x.price||0),0) } });
+    }
+
+    if (p === '/api/admin/ads' && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const body = await readBody(req);
+      const days = Math.max(1, Math.min(365, +body.days || 30));
+      const ad = { id: crypto.randomBytes(6).toString('hex'), title: String(body.title || 'Sponsored').slice(0,120), imageUrl: cleanUrl(body.imageUrl), linkUrl: cleanUrl(body.linkUrl), placement: body.placement === 'channel' ? 'channel' : 'home', price: Math.max(0, Math.round(+body.price || 0)), active: true, startsAt: Date.now(), endsAt: Date.now() + days * 864e5 };
+      db.ads.unshift(ad); saveDb(); return send(res, 201, { ok: true, ad });
+    }
+    const adMatch = /^\/api\/admin\/ads\/([a-z0-9]+)\/(toggle|delete)$/.exec(p);
+    if (adMatch && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const i = db.ads.findIndex((a) => a.id === adMatch[1]);
+      if (i < 0) return send(res, 404, { error: 'Not found.' });
+      if (adMatch[2] === 'toggle') db.ads[i].active = !db.ads[i].active; else db.ads.splice(i, 1);
+      saveDb(); return send(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/settings' && req.method === 'PUT') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const body = await readBody(req);
+      if (body.promotionPaymentLink != null) db.settings.promotionPaymentLink = cleanUrl(body.promotionPaymentLink);
+      saveDb(); return send(res, 200, { ok: true, settings: db.settings });
+    }
+    const promoMatch = /^\/api\/admin\/promotions\/([a-z0-9]+)\/(approve|reject)$/.exec(p);
+    if (promoMatch && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      const rec = db.promotions.find((x) => x.id === promoMatch[1] && x.status === 'pending');
+      if (!rec) return send(res, 404, { error: 'Not found.' });
+      rec.status = promoMatch[2] === 'approve' ? 'approved' : 'rejected';
+      if (rec.status === 'approved') {
+        const u = userByName(rec.channel);
+        if (u) u.promotedUntil = Math.max(Date.now(), u.promotedUntil || 0) + rec.days * 864e5;
+        db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: rec.channel, channel: rec.channel, text: `Channel promotion approved for ${rec.days} days`, at: Date.now(), read: false });
+      }
+      saveDb(); return send(res, 200, { ok: true });
     }
     const adminMatch = /^\/api\/admin\/(users|reports)\/([a-z0-9_]+)\/(suspend|resolve)$/.exec(p);
     if (adminMatch && req.method === 'POST') {
