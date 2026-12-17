@@ -81,7 +81,7 @@ async function home(cat = '', q = '') {
     ${adsHtml}
     <h2>${cat ? esc(cat) : 'Live untukmu'} ${channels.some((c) => c.live) ? '— '+t('liveNow') : ''}</h2>
     <div class="grid">
-      ${channels.map((c) => `
+      ${channels.filter((c)=>c.live).map((c) => `
         <div class="card" onclick="go('#/channel/${esc(c.username)}')">
           <div class="thumb">${c.thumbnail ? `<img src="${esc(c.thumbnail)}" style="width:100%;height:100%;object-fit:cover">` : esc(c.username[0].toUpperCase())}
             ${c.live ? '<span class="badge">LIVE</span>' : ''}${c.promoted ? '<span class="badge" style="left:auto;right:8px;background:var(--green);color:var(--green-d)">PROMOTED</span>' : ''}
@@ -92,7 +92,7 @@ async function home(cat = '', q = '') {
             <div class="muted">${c.avatar ? `<img src="${esc(c.avatar)}" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;object-fit:cover"> ` : ''}@${esc(c.username)} · ${c.followers} ${t('followers')}</div>
             <div class="tag">${esc(c.category)}</div>
           </div>
-        </div>`).join('') || '<p class="muted">'+t('noChannel')+'</p>'}
+        </div>`).join('') || '<p class="muted">Durung ana sing live saiki.</p>'}
     </div>`;
 }
 
