@@ -19,7 +19,7 @@ async function api(path, opts = {}) {
 }
 async function loadMe() {
   me = (await api('/api/me')).user;
-  document.getElementById('who').textContent = me ? '@' + me.username : '';
+  document.getElementById('who').innerHTML = me ? `<button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')" style="display:flex;align-items:center;gap:7px">${me.avatar ? `<img src="${esc(me.avatar)}" style="width:26px;height:26px;border-radius:50%;object-fit:cover">` : ''}${esc(me.displayName || me.username)}</button>` : '';
   document.getElementById('btnAuth').classList.toggle('hidden', !!me);
   document.getElementById('btnOut').classList.toggle('hidden', !me);
   document.getElementById('btnDash').classList.toggle('hidden', !me);
