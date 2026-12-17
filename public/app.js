@@ -434,16 +434,16 @@ async function dashboard() {
       <h3>Polling / Prediksi</h3><label>Pertanyaan</label><input id="pollQuestion"><label>Pilihan (pisah koma)</label><input id="pollOptions" placeholder="Menang, Kalah">
       <p><button class="btn-dark" onclick="createPoll()">Mulai Polling</button></p>
       <h3>Analytics</h3><p class="muted">Views ${me.views||0} · Peak ${me.peakViewers||0} · Live total ${Math.round((me.totalLiveSec||0)/60)} menit · Followers ${me.followers||0} · Members ${manage.members.length} · Donasi disetujui Rp${manage.donations.filter((d)=>d.status==='approved').reduce((n,d)=>n+(d.amount||0),0).toLocaleString('id-ID')}</p>
-      <h3>Pencairan Saldo Streamer</h3>
+      <h3>Tarik Saldo</h3>
       <p>Saldo platform: <b>Rp${Number(payout.balance||0).toLocaleString('id-ID')}</b></p>
-      <p class="muted">Donasi/membership sing dibayar langsung neng DANA/ShopeePay/GoPay/Bank/QRIS streamer ora perlu dicairna maning. Saldo iki mung kanggo duit sing dititipna/dikumpulna platform.</p>
+      <p class="muted">Mung nek ana saldo neng platform. Donasi sing mlebu langsung neng DANA/QRIS-mu ora perlu ditarik sekang kene.</p>
       <label>Jumlah pencairan (min Rp50.000)</label><input id="payoutAmount" type="number" value="50000">
       <p><button class="btn-green" onclick="requestPayout()">Minta Pencairan</button></p>
       ${payout.payouts.map((x)=>`<p class="muted">Rp${Number(x.amount).toLocaleString('id-ID')} · ${esc(x.method?.type||'')} ${esc(x.method?.number||'')} · ${esc(x.status)}</p>`).join('')}
       <h3>${t('stats')}</h3><p class="muted">${me.views || 0} ${t('views')} · ${me.peakViewers || 0} ${t('peak')} · ${Math.round((me.totalLiveSec || 0)/60)} min live · ${me.followers} ${t('followers')} · ${me.members || 0} ${t('members')}</p>
       <h3>${t('pending')} Membership</h3>${manage.pendingMembers.map((m)=>`<div class="row"><span>@${esc(m.user)} · Rp${Number(m.price||0).toLocaleString('id-ID')}</span><button class="btn-green" onclick="manageAction('memberships','${esc(m.user)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('memberships','${esc(m.user)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
       <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}${d.mediaUrl?`<br><img src="${esc(d.mediaUrl)}" style="max-width:220px;max-height:140px;filter:blur(18px);border-radius:8px">`:''}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
-      <h3>${t('donationAlert')}</h3><p class="muted">POST /api/alerts/${esc(me.username)}<br>Header x-alert-token: <code>${esc(manage.alertToken || '')}</code></p>
+      <h3>Alert Donasi</h3><p class="muted">Notifikasi donasi otomatis tampil neng channel. Pengaturan teknis mung kanggo OBS, abaikan nek ora nganggo OBS.</p><details><summary class="muted">Pengaturan OBS</summary><p class="muted">POST /api/alerts/${esc(me.username)}<br>Header x-alert-token: <code>${esc(manage.alertToken || '')}</code></p></details>
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
