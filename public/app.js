@@ -420,7 +420,13 @@ async function studioPage() {
     <label>${t('category')}</label><select id="studioCategory">${categories.map((c)=>`<option ${c===me.category?'selected':''}>${esc(c)}</option>`).join('')}</select>
     <p><button class="btn-green" onclick="saveStudio()">Simpan Judul & Kategori</button>
     <button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">Lihat Channel Saya</button></p>
-    <h3>Cara mulai live dari HP</h3>
+    <h3>Live langsung dari aplikasi</h3>
+    <video id="camPreview" autoplay muted playsinline style="width:100%;aspect-ratio:9/16;max-height:520px;object-fit:cover;background:#000;border-radius:12px"></video>
+    <p><button class="btn-dark" onclick="openCamera()">📷 Buka Kamera</button>
+    <button class="btn-dark" onclick="flipCamera()">🔄 Balik Kamera</button>
+    <button class="btn-green" id="directLiveBtn" onclick="toggleDirectLive()">🔴 Mulai Live Sekarang</button></p>
+    <p class="muted" id="directLiveStatus">Kamera HP langsung live di Liveky, tanpa PRISM/aplikasi lain. Izinkan kamera dan mikrofon saat diminta.</p>
+    <h3>Cara live dari aplikasi lain (opsional)</h3>
     <ol>
       <li>Buka aplikasi <b>PRISM Live Studio</b></li>
       <li>Klik <b>Ready</b>, pilih <b>Custom RTMP</b></li>
@@ -431,6 +437,31 @@ async function studioPage() {
     <p class="muted">Stream key rahasia, aja dibagikna. Nek wis Go Live neng PRISM, channel Mas otomatis tampil LIVE neng beranda Liveky.</p>
     <p class="err" id="studioErr"></p>
   </div>`;
+}
+let camStream=null, camFacing='user', mediaRecorder=null, liveSocket=null, directLive=false;
+async function openCamera(){
+  camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:720},height:{ideal:1280}},audio:true});
+  document.getElementById('camPreview').srcObject = camStream;
+}
+async function flipCamera(){ camFacing = camFacing==='user' ? 'environment' : 'user'; camStream?.getTracks().forEach((t)=>t.stop()); await openCamera(); }
+async function toggleDirectLive(){
+  const status=document.getElementById('directLiveStatus'), btn=document.getElementById('directLiveBtn');
+  if (directLive) {
+    mediaRecorder?.stop(); liveSocket?.send(JSON.stringify({type:'stop'})); directLive=false; btn.textContent='🔴 Mulai Live Sekarang'; status.textContent='Live selesai.'; return;
+  }
+  if (!camStream) await openCamera();
+  await saveStudio();
+  liveSocket = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live-ws');
+  liveSocket.binaryType='arraybuffer';
+  liveSocket.onopen=()=>{
+    liveSocket.send(JSON.stringify({type:'start',title:document.getElementById('studioTitle').value,category:document.getElementById('studioCategory').value}));
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
+    mediaRecorder = new MediaRecorder(camStream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:96000});
+    mediaRecorder.ondataavailable=async(e)=>{ if(e.data.size && liveSocket.readyState===1) liveSocket.send(await e.data.arrayBuffer()); };
+    mediaRecorder.start(1000);
+    directLive=true; btn.textContent='⏹️ Berhenti Live'; status.textContent='🔴 LIVE sekarang di channel kamu. Jangan tutup halaman ini.';
+  };
+  liveSocket.onclose=()=>{ if(directLive){directLive=false;btn.textContent='🔴 Mulai Live Sekarang';status.textContent='Koneksi live terputus.';} };
 }
 async function saveStudio(){
   try{ await api('/api/me/channel',{method:'PUT',body:JSON.stringify({title:document.getElementById('studioTitle').value,category:document.getElementById('studioCategory').value})}); document.getElementById('studioErr').style.color='var(--green)'; document.getElementById('studioErr').textContent=t('saved'); }

@@ -95,7 +95,7 @@ const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.re
 
 // ---------- status live + ffmpeg HLS passthrough ----------
 const live = new Map(); // username -> { startedAt, ffmpeg }
-function startHls(user) {
+function startHls(user, browserInput = false) {
   stopHls(user.username, false);
   const dir = path.join(HLS_DIR, user.username);
   fs.rmSync(dir, { recursive: true, force: true });
@@ -109,15 +109,15 @@ function startHls(user) {
   const vodId = crypto.randomBytes(8).toString('hex');
   const recording = path.join(MEDIA_DIR, 'vod-' + vodId + '.mp4');
   const scale = (h) => `scale=w='trunc(min(${Math.round(h * 16 / 9)},iw*${h}/ih)/2)*2':h='trunc(min(${h},ih)/2)*2':flags=bilinear,fps=30`;
-  const args = ['-hide_banner', '-loglevel', 'error', '-i', `rtmp://127.0.0.1:${RTMP_PORT}/live/${user.streamKey}`,
-    '-filter_complex', `[0:v]split=3[v720][v480][v360];[v720]${scale(720)}[o720];[v480]${scale(480)}[o480];[v360]${scale(360)}[o360]`];
+  const args = ['-hide_banner', '-loglevel', 'error', ...(browserInput ? ['-f','webm','-i','pipe:0'] : ['-i', `rtmp://127.0.0.1:${RTMP_PORT}/live/${user.streamKey}`]),
+    '-filter_complex', `[0:v]split=4[v720][v480][v360][vrec];[v720]${scale(720)}[o720];[v480]${scale(480)}[o480];[v360]${scale(360)}[o360];[vrec]${scale(720)}[orec]`];
   for (const q of qualities) {
     args.push('-map', `[o${q.h}]`, '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', q.vb, '-maxrate', q.vb, '-bufsize', q.vb,
       '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
       '-hls_flags', 'delete_segments+independent_segments', '-hls_segment_filename', path.join(dir, q.name, 'seg' + session + '-%05d.ts'), path.join(dir, q.name, 'index.m3u8'));
   }
-  args.push('-map', '0:v', '-map', '0:a?', '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', recording);
-  const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  args.push('-map', '[orec]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '2500k', '-c:a', 'aac', '-b:a', '96k', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', recording);
+  const ff = spawn('ffmpeg', args, { stdio: [browserInput ? 'pipe' : 'ignore', 'ignore', 'pipe'] });
   ff.stderr.on('data', (d) => process.stderr.write(`[ffmpeg ${user.username}] ${d}`));
   const state = { startedAt: Date.now(), ffmpeg: ff, vodId, recording, title: user.title, category: user.category };
   ff.on('exit', () => {
@@ -139,6 +139,7 @@ function startHls(user) {
     db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: f.user, channel: user.username, text: `${user.username} is live: ${user.title}`, at: Date.now(), read: false });
   }
   db.notifications = db.notifications.slice(0, 1000); saveDb();
+  return state;
 }
 function stopHls(username, finalize = true) {
   const s = live.get(username);
@@ -760,7 +761,46 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+const liveWss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, socket, head) => {
+  const pathname = new URL(req.url, 'http://x').pathname;
+  if (pathname === '/ws') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  else if (pathname === '/live-ws') liveWss.handleUpgrade(req, socket, head, (ws) => liveWss.emit('connection', ws, req));
+  else socket.destroy();
+});
+liveWss.on('connection', (ws, req) => {
+  const me = sessionUser(req);
+  if (!me || me.suspended) return ws.close();
+  let state = null;
+  ws.on('message', (data, isBinary) => {
+    if (!isBinary) {
+      let m; try { m = JSON.parse(data); } catch { return; }
+      if (m.type === 'start') {
+        if (m.title) me.title = String(m.title).slice(0, 120);
+        if (m.category) me.category = String(m.category).slice(0, 60);
+        saveDb();
+        state = startHls(me, true);
+        broadcast(me.username, { type: 'live', live: true });
+        ws.send(JSON.stringify({ type: 'started', channel: me.username }));
+      } else if (m.type === 'stop') {
+        try { state?.ffmpeg.stdin.end(); } catch {}
+        setTimeout(() => stopHls(me.username), 800);
+        broadcast(me.username, { type: 'live', live: false });
+        ws.close();
+      }
+      return;
+    }
+    if (state?.ffmpeg.stdin.writable) state.ffmpeg.stdin.write(data);
+  });
+  ws.on('close', () => {
+    if (state && live.get(me.username) === state) {
+      try { state.ffmpeg.stdin.end(); } catch {}
+      setTimeout(() => stopHls(me.username), 800);
+      broadcast(me.username, { type: 'live', live: false });
+    }
+  });
+});
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://x');
   const channel = url.searchParams.get('channel') || '';
