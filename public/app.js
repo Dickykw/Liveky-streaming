@@ -1,8 +1,8 @@
 const app = document.getElementById('app');
 let lang = localStorage.getItem('liveky-lang') || 'id';
 const T = {
-  id:{all:'Semua',liveNow:'sedang live',viewers:'penonton',followers:'pengikut',noChannel:'Belum ada channel. Daftar dulu, buat channel kamu sendiri.',register:'Daftar akun',login:'Masuk',regSub:'Satu akun = satu channel + stream key sendiri.',loginSub:'Masuk untuk menonton, chat, follow, atau live.',password:'Password',registerBtn:'Daftar',haveAccount:'Sudah punya akun?',noAccount:'Belum punya akun?',channelNotFound:'Channel tidak ditemukan.',following:'Mengikuti \u2713',follow:'Follow',live:'\uD83D\uDD34 Sedang live',offline:'Channel sedang offline.',chatPlaceholder:'Tulis pesan\u2026',chatLogin:'Login dulu untuk chat',send:'Kirim',status:'Status',liveTitle:'Judul live',category:'Kategori',save:'Simpan',saved:'Tersimpan \u2713',howLive:'Cara live dari HP (PRISM)',prismSub:'Di PRISM pilih Custom RTMP, isi:',server:'Server',keySecret:'Stream key bersifat rahasia, jangan dibagikan. Jika bocor, buat ulang:',regen:'Buat ulang stream key',viewChannel:'Lihat channel saya',regenConfirm:'Stream key lama langsung tidak bisa dipakai. Lanjut?',failed:'Gagal',logout:'Keluar'},
-  en:{all:'All',liveNow:'live now',viewers:'viewers',followers:'followers',noChannel:'No channels yet. Register and create your own channel.',register:'Create account',login:'Log in',regSub:'One account = one channel + your own stream key.',loginSub:'Log in to watch, chat, follow, or go live.',password:'Password',registerBtn:'Register',haveAccount:'Already have an account?',noAccount:'No account yet?',channelNotFound:'Channel not found.',following:'Following \u2713',follow:'Follow',live:'\uD83D\uDD34 Live now',offline:'Channel is offline.',chatPlaceholder:'Write a message\u2026',chatLogin:'Log in to chat',send:'Send',status:'Status',liveTitle:'Stream title',category:'Category',save:'Save',saved:'Saved \u2713',howLive:'How to go live from your phone (PRISM)',prismSub:'In PRISM choose Custom RTMP and enter:',server:'Server',keySecret:'Your stream key is secret, do not share it. If it leaks, regenerate it:',regen:'Regenerate stream key',viewChannel:'View my channel',regenConfirm:'The old stream key will stop working immediately. Continue?',failed:'Failed',logout:'Log out'}
+  id:{all:'Semua',liveNow:'sedang live',viewers:'penonton',followers:'pengikut',noChannel:'Belum ada channel. Daftar dulu, buat channel kamu sendiri.',register:'Daftar akun',login:'Masuk',regSub:'Satu akun = satu channel + stream key sendiri.',loginSub:'Masuk untuk menonton, chat, follow, atau live.',password:'Password',registerBtn:'Daftar',haveAccount:'Sudah punya akun?',noAccount:'Belum punya akun?',channelNotFound:'Channel tidak ditemukan.',following:'Mengikuti \u2713',follow:'Follow',live:'\uD83D\uDD34 Sedang live',offline:'Channel sedang offline.',chatPlaceholder:'Tulis pesan\u2026',chatLogin:'Login dulu untuk chat',send:'Kirim',status:'Status',liveTitle:'Judul live',category:'Kategori',save:'Simpan',saved:'Tersimpan \u2713',howLive:'Cara live dari HP (PRISM)',prismSub:'Di PRISM pilih Custom RTMP, isi:',server:'Server',keySecret:'Stream key bersifat rahasia, jangan dibagikan. Jika bocor, buat ulang:',regen:'Buat ulang stream key',viewChannel:'Lihat channel saya',regenConfirm:'Stream key lama langsung tidak bisa dipakai. Lanjut?',failed:'Gagal',logout:'Keluar',orLogin:'atau masuk dengan',socialOff:'Login ini belum diaktifkan pemilik. Pakai username dan password dulu.',socialFailed:'Login sosial gagal, coba lagi.'},
+  en:{all:'All',liveNow:'live now',viewers:'viewers',followers:'followers',noChannel:'No channels yet. Register and create your own channel.',register:'Create account',login:'Log in',regSub:'One account = one channel + your own stream key.',loginSub:'Log in to watch, chat, follow, or go live.',password:'Password',registerBtn:'Register',haveAccount:'Already have an account?',noAccount:'No account yet?',channelNotFound:'Channel not found.',following:'Following \u2713',follow:'Follow',live:'\uD83D\uDD34 Live now',offline:'Channel is offline.',chatPlaceholder:'Write a message\u2026',chatLogin:'Log in to chat',send:'Send',status:'Status',liveTitle:'Stream title',category:'Category',save:'Save',saved:'Saved \u2713',howLive:'How to go live from your phone (PRISM)',prismSub:'In PRISM choose Custom RTMP and enter:',server:'Server',keySecret:'Your stream key is secret, do not share it. If it leaks, regenerate it:',regen:'Regenerate stream key',viewChannel:'View my channel',regenConfirm:'The old stream key will stop working immediately. Continue?',failed:'Failed',logout:'Log out',orLogin:'or continue with',socialOff:'This login is not activated yet. Use username and password for now.',socialFailed:'Social login failed, please try again.'}
 };
 const t=(k)=>T[lang][k]||k;
 function setLang(v){lang=v;localStorage.setItem('liveky-lang',v);document.documentElement.lang=v;applyLang();route();}
@@ -62,6 +62,14 @@ function authPage(mode) {
       <label>${t('password')}</label><input id="p" type="password" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}">
       <p class="err" id="err"></p>
       <button class="btn-green" style="width:100%" onclick="doAuth('${mode}')">${mode === 'register' ? t('registerBtn') : t('login')}</button>
+
+      <p class="muted" style="text-align:center;margin:18px 0 8px">${t('orLogin')}</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn-dark" onclick="location.href='/auth/google'">Google</button>
+        <button class="btn-dark" onclick="location.href='/auth/facebook'">Facebook</button>
+        <button class="btn-dark" onclick="location.href='/auth/x'">X</button>
+        <button class="btn-dark" onclick="location.href='/auth/tiktok'">TikTok</button>
+      </div>
       <p class="muted" style="text-align:center">${mode === 'register'
         ? t('haveAccount')+' <a href="#/login" style="color:var(--green)">'+t('login')+'</a>'
         : t('noAccount')+' <a href="#/register" style="color:var(--green)">'+t('registerBtn')+'</a>'}</p>
@@ -181,7 +189,7 @@ async function route() {
   clearInterval(hlsTimer);
   const h = location.hash || '#/';
   if (h === '#/' || h === '#') return home();
-  if (h === '#/login') return authPage('login');
+  if (h.startsWith('#/login')) { authPage('login'); const q=new URLSearchParams(h.split('?')[1]||''); if(q.get('social')) document.getElementById('err').textContent=q.get('social')==='failed'?t('socialFailed'):t('socialOff'); return; }
   if (h === '#/register') return authPage('register');
   if (h === '#/dashboard') return dashboard();
   const m = /^#\/channel\/([a-z0-9_]+)$/.exec(h);

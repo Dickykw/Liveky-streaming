@@ -124,6 +124,77 @@ function broadcast(channel, obj) {
 }
 function viewers(channel) { return roomOf(channel).size; }
 
+
+// ---------- login sosial (Google/Facebook/X/TikTok) ----------
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://liveky-streaming.go.altare.global').replace(/\/$/, '');
+const PROVIDERS = {
+  google: { id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET },
+  facebook: { id: process.env.FACEBOOK_CLIENT_ID, secret: process.env.FACEBOOK_CLIENT_SECRET },
+  x: { id: process.env.X_CLIENT_ID, secret: process.env.X_CLIENT_SECRET },
+  tiktok: { id: process.env.TIKTOK_CLIENT_KEY, secret: process.env.TIKTOK_CLIENT_SECRET },
+};
+const oauthStates = new Map();
+function redirect(res, to) { res.writeHead(302, { Location: to }); res.end(); }
+function socialUser(provider, pid, display) {
+  let u = db.users.find((x) => x.providers && x.providers[provider] === String(pid));
+  if (u) return u;
+  let base = String(display || provider).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20) || provider;
+  if (base.length < 3) base = (base + '_' + provider).slice(0, 24);
+  let name = base, i = 1;
+  while (userByName(name)) name = (base.slice(0, 20) + '_' + (++i)).slice(0, 24);
+  const { salt, hash } = hashPassword(crypto.randomBytes(24).toString('hex'));
+  u = { username: name, salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now(), providers: { [provider]: String(pid) } };
+  db.users.push(u); saveDb();
+  return u;
+}
+async function handleOAuth(req, res, url, p) {
+  const m = /^\/auth\/(google|facebook|x|tiktok)(\/callback)?$/.exec(p);
+  if (!m) return false;
+  const provider = m[1], cfg = PROVIDERS[provider];
+  const cb = `${PUBLIC_URL}/auth/${provider}/callback`;
+  if (!cfg.id || !cfg.secret) { redirect(res, `/#/login?social=${provider}-off`); return true; }
+  if (!m[2]) {
+    const state = crypto.randomBytes(16).toString('hex');
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    oauthStates.set(state, { provider, verifier, exp: Date.now() + 600000 });
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    let to = '';
+    if (provider === 'google') to = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: cfg.id, redirect_uri: cb, response_type: 'code', scope: 'openid email profile', state });
+    if (provider === 'facebook') to = 'https://www.facebook.com/v19.0/dialog/oauth?' + new URLSearchParams({ client_id: cfg.id, redirect_uri: cb, response_type: 'code', scope: 'public_profile,email', state });
+    if (provider === 'x') to = 'https://twitter.com/i/oauth2/authorize?' + new URLSearchParams({ client_id: cfg.id, redirect_uri: cb, response_type: 'code', scope: 'tweet.read users.read', state, code_challenge: challenge, code_challenge_method: 'S256' });
+    if (provider === 'tiktok') to = 'https://www.tiktok.com/v2/auth/authorize/?' + new URLSearchParams({ client_key: cfg.id, redirect_uri: cb, response_type: 'code', scope: 'user.info.basic', state });
+    redirect(res, to); return true;
+  }
+  const code = url.searchParams.get('code'), state = url.searchParams.get('state');
+  const st = oauthStates.get(state); oauthStates.delete(state);
+  if (!code || !st || st.provider !== provider || st.exp < Date.now()) { redirect(res, '/#/login?social=failed'); return true; }
+  try {
+    let pid = null, display = provider;
+    if (provider === 'google') {
+      const tok = await (await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: cfg.id, client_secret: cfg.secret, redirect_uri: cb, grant_type: 'authorization_code' }) })).json();
+      const info = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + tok.access_token } })).json();
+      pid = info.sub; display = (info.email || info.name || 'google').split('@')[0];
+    } else if (provider === 'facebook') {
+      const tok = await (await fetch('https://graph.facebook.com/v19.0/oauth/access_token?' + new URLSearchParams({ code, client_id: cfg.id, client_secret: cfg.secret, redirect_uri: cb }))).json();
+      const info = await (await fetch('https://graph.facebook.com/v19.0/me?fields=id,name,email&access_token=' + encodeURIComponent(tok.access_token))).json();
+      pid = info.id; display = (info.email || info.name || 'facebook').split('@')[0];
+    } else if (provider === 'x') {
+      const tok = await (await fetch('https://api.twitter.com/2/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + Buffer.from(cfg.id + ':' + cfg.secret).toString('base64') }, body: new URLSearchParams({ code, grant_type: 'authorization_code', client_id: cfg.id, redirect_uri: cb, code_verifier: st.verifier }) })).json();
+      const info = await (await fetch('https://api.twitter.com/2/users/me', { headers: { Authorization: 'Bearer ' + tok.access_token } })).json();
+      pid = info.data && info.data.id; display = info.data && info.data.username;
+    } else if (provider === 'tiktok') {
+      const tok = await (await fetch('https://open.tiktokapis.com/v2/oauth/token/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_key: cfg.id, client_secret: cfg.secret, code, grant_type: 'authorization_code', redirect_uri: cb }) })).json();
+      const info = await (await fetch('https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name', { headers: { Authorization: 'Bearer ' + tok.access_token } })).json();
+      pid = info.data && info.data.user && info.data.user.open_id; display = info.data && info.data.user && info.data.user.display_name;
+    }
+    if (!pid) throw new Error('no id');
+    const user = socialUser(provider, pid, display);
+    res.writeHead(302, { Location: '/#/dashboard', 'Set-Cookie': `liveky=${makeSession(user.username)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax` });
+    res.end();
+  } catch (e) { console.error('[oauth]', provider, e.message); redirect(res, '/#/login?social=failed'); }
+  return true;
+}
+
 // ---------- HTTP ----------
 function send(res, code, body, type = 'application/json') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -153,6 +224,8 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   const me = sessionUser(req);
   try {
+    if (await handleOAuth(req, res, url, p)) return;
+    if (p === '/api/auth/providers') return send(res, 200, { providers: Object.fromEntries(Object.entries(PROVIDERS).map(([k, v]) => [k, !!(v.id && v.secret)])) });
     if (p === '/api/register' && req.method === 'POST') {
       const { username, password } = await readBody(req);
       const name = String(username || '').trim().toLowerCase();
