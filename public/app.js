@@ -37,8 +37,8 @@ async function loadMe() {
   document.getElementById('who').innerHTML = me ? `<button class="btn-dark" onclick="profileMenu()" style="display:flex;align-items:center;gap:7px">${me.avatar ? `<img src="${esc(me.avatar)}" style="width:26px;height:26px;border-radius:50%;object-fit:cover">` : ''}${esc(me.displayName || me.username)}</button>` : '';
   document.getElementById('btnAuth').classList.toggle('hidden', !!me);
   document.getElementById('btnOut').classList.toggle('hidden', !me);
-  document.getElementById('btnDash').classList.toggle('hidden', !me);
-  document.getElementById('btnLive').classList.toggle('hidden', !me);
+  document.getElementById('btnDash').classList.toggle('hidden', !me || me.role === 'viewer');
+  document.getElementById('btnLive').classList.toggle('hidden', !me || me.role === 'viewer');
   document.getElementById('btnNotif').classList.toggle('hidden', !me);
   document.getElementById('btnAdmin').classList.toggle('hidden', !(me && me.isAdmin));
   document.getElementById('btnNotif').innerHTML = icon('bell') + (me && me.unread ? me.unread : '');
@@ -101,6 +101,7 @@ function authPage(mode) {
     <div class="panel">
       <h2>${mode === 'register' ? t('register') : t('login')}</h2>
       <p class="muted">${mode === 'register' ? t('regSub') : t('loginSub')}</p>
+      ${mode==='register' ? `<label>Daftar sebagai</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="btn-green" id="roleViewer" onclick="pickRole('viewer')">Penonton</button><button type="button" class="btn-dark" id="roleStreamer" onclick="pickRole('streamer')">Streamer</button></div><p class="muted" id="roleHint">Penonton: nonton, chat, follow, donasi. Ora ana channel/dashboard.</p><input id="role" type="hidden" value="viewer">` : ''}
       <label>Username</label><input id="u" autocomplete="username">
       <label>${t('password')}</label><input id="p" type="password" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}">
       <p class="err" id="err"></p>
@@ -118,10 +119,16 @@ function authPage(mode) {
         : t('noAccount')+' <a href="#/register" style="color:var(--green)">'+t('registerBtn')+'</a>'}</p>
     </div>`;
 }
+function pickRole(r){ document.getElementById('role').value=r;
+  document.getElementById('roleViewer').className=r==='viewer'?'btn-green':'btn-dark';
+  document.getElementById('roleStreamer').className=r==='streamer'?'btn-green':'btn-dark';
+  document.getElementById('roleHint').textContent=r==='viewer'?'Penonton: nonton, chat, follow, donasi. Ora ana channel/dashboard.':'Streamer: duwe channel, bisa live, dashboard, membership, donasi.';
+}
+async function becomeStreamer(){ await api('/api/me/become-streamer',{method:'POST'}); await loadMe(); toast('Saiki kowe streamer'); go('#/studio'); route(); }
 async function doAuth(mode) {
   try {
-    await api('/api/' + mode, { method: 'POST', body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
-    await loadMe(); go(mode === 'register' ? '#/dashboard' : '#/'); route();
+    await api('/api/' + mode, { method: 'POST', body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value, role: document.getElementById('role')?.value }) });
+    await loadMe(); go(mode === 'register' && me?.role === 'streamer' ? '#/dashboard' : '#/'); route();
   } catch (e) { document.getElementById('err').textContent = e.message; }
 }
 
@@ -364,6 +371,7 @@ function dashTab(name){
 }
 async function dashboard() {
   if (!me) return go('#/login');
+  if (me.role === 'viewer') { app.innerHTML = `<div class="panel"><h2>Kowe penonton</h2><p class="muted">Akun penonton ora duwe dashboard. Nek pengin live, upgrade dadi streamer dhisik.</p><button class="btn-green" onclick="becomeStreamer()">Dadi Streamer</button></div>`; return; }
   const [{ categories }, manage, promo, payout] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]})), api('/api/me/promotion').catch(()=>({promotions:[],paymentLink:''})), api('/api/me/payout').catch(()=>({balance:0,payouts:[]}))]);
   app.innerHTML = `
     <div class="panel">

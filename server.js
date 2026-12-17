@@ -305,7 +305,7 @@ function publicChannel(u, me) {
     displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
     socialLinks: u.socialLinks || '', socials: u.socials || {}, donationLinks: u.donationLinks || {}, donationLink: u.donationLink || '', paymentMethods: u.paymentMethods || [], qrisImage: u.qrisImage || '', customEmotes: u.customEmotes || [], membershipTiers: u.membershipTiers || [], raidTarget: u.raidTarget || '', emailVerified: !!u.emailVerified, thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
     nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
-    promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
+    role: u.role || 'streamer', promoted: !!(u.promotedUntil && u.promotedUntil > Date.now()), promotedUntil: u.promotedUntil || null,
     isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
   };
 }
@@ -326,7 +326,7 @@ const server = http.createServer(async (req, res) => {
       if (String(password || '').length < 6) return send(res, 400, { error: 'Password must be at least 6 characters.' });
       if (userByName(name)) return send(res, 409, { error: 'Username is already taken.' });
       const { salt, hash } = hashPassword(String(password));
-      const user = { username: name, email: String(body.email || '').slice(0,120), emailVerified: false, verifyToken: crypto.randomBytes(16).toString('hex'), salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now() };
+      const user = { role: body.role === 'viewer' ? 'viewer' : 'streamer', username: name, email: String(body.email || '').slice(0,120), emailVerified: false, verifyToken: crypto.randomBytes(16).toString('hex'), salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now() };
       if (!db.users.some((x) => x.isAdmin)) user.isAdmin = true;
       db.users.push(user); saveDb();
       res.setHeader('Set-Cookie', `liveky=${makeSession(name)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
@@ -360,7 +360,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/channels') {
       const cat = url.searchParams.get('category');
       const q = (url.searchParams.get('q') || '').toLowerCase();
-      let list = db.users.filter((u) => !u.suspended || isAdmin(me) || (me && me.username === u.username)).map((u) => publicChannel(u, me));
+      let list = db.users.filter((u) => (u.role || 'streamer') === 'streamer' && (!u.suspended || isAdmin(me) || (me && me.username === u.username))).map((u) => publicChannel(u, me));
       if (cat) list = list.filter((c) => c.category === cat);
       if (q) list = list.filter((c) => [c.username, c.displayName, c.title, c.bio, c.category].join(' ').toLowerCase().includes(q));
       list.sort((a, b) => (b.promoted - a.promoted) || (b.live - a.live) || (b.viewers - a.viewers) || (b.followers - a.followers));
