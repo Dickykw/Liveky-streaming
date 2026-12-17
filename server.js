@@ -494,6 +494,19 @@ const server = http.createServer(async (req, res) => {
       const rec = { id, channel: vod.channel, title: String(body.title || vod.title).slice(0, 120), by: me.username, duration, at: Date.now() };
       db.clips.unshift(rec); saveDb(); return send(res, 201, { ok: true, clip: rec });
     }
+    const mediaDelete = /^\/api\/media\/(vod|clip)\/([a-z0-9]+)$/.exec(p);
+    if (mediaDelete && req.method === 'DELETE') {
+      if (!me) return send(res, 401, { error: 'Login required.' });
+      const kind = mediaDelete[1], id = mediaDelete[2];
+      const list = kind === 'vod' ? db.vods : db.clips;
+      const idx = list.findIndex((x) => x.id === id);
+      if (idx < 0) return send(res, 404, { error: 'Not found.' });
+      const rec = list[idx];
+      if (rec.channel !== me.username && rec.by !== me.username && !isAdmin(me)) return send(res, 403, { error: 'Owner only.' });
+      list.splice(idx, 1); saveDb();
+      try { fs.unlinkSync(path.join(MEDIA_DIR, `${kind}-${id}.mp4`)); } catch {}
+      return send(res, 200, { ok: true });
+    }
     if (p === '/api/me/manage' && req.method === 'GET') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
       if (!me.alertToken) { me.alertToken = crypto.randomBytes(16).toString('hex'); saveDb(); }

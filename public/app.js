@@ -250,8 +250,13 @@ async function votePoll(id,option,name){ await api('/api/polls/'+id+'/vote',{met
 async function loadMedia(name) {
   const box = document.getElementById('mediaBox'); if (!box) return;
   const d = await api('/api/channels/' + name + '/media').catch(() => ({vods:[],clips:[]}));
-  box.innerHTML = (d.vods.length ? `<h3>${t('vod')}</h3>` + d.vods.map((v)=>`<div class="card" style="margin-bottom:10px"><video controls preload="metadata" src="/media/vod-${esc(v.id)}.mp4"></video><div class="body"><h3>${esc(v.title)}</h3><div class="muted">${new Date(v.startedAt).toLocaleString()}</div><button class="btn-dark" onclick="clipVod('${esc(v.id)}')">${t('clip')}</button></div></div>`).join('') : '')
-    + (d.clips.length ? `<h3>${t('clips')}</h3>` + d.clips.map((v)=>`<div class="card" style="margin-bottom:10px"><video controls preload="metadata" src="/media/clip-${esc(v.id)}.mp4"></video><div class="body"><h3>${esc(v.title)}</h3><div class="muted">@${esc(v.by)} · ${new Date(v.at).toLocaleString()}</div></div></div>`).join('') : '');
+  box.innerHTML = (d.vods.length ? `<h3>${t('vod')}</h3>` + d.vods.map((v)=>`<div class="card" style="margin-bottom:10px"><video controls preload="metadata" src="/media/vod-${esc(v.id)}.mp4"></video><div class="body"><h3>${esc(v.title)}</h3><div class="muted">${new Date(v.startedAt).toLocaleString()}</div><button class="btn-dark" onclick="clipVod('${esc(v.id)}')">${t('clip')}</button> ${me && (me.username===name || me.isAdmin) ? `<button class="btn-dark" style="background:#7f1d1d" onclick="deleteMedia('vod','${esc(v.id)}','${esc(name)}')">Hapus Rekaman</button>` : ''}</div></div>`).join('') : '')
+    + (d.clips.length ? `<h3>${t('clips')}</h3>` + d.clips.map((v)=>`<div class="card" style="margin-bottom:10px"><video controls preload="metadata" src="/media/clip-${esc(v.id)}.mp4"></video><div class="body"><h3>${esc(v.title)}</h3><div class="muted">@${esc(v.by)} · ${new Date(v.at).toLocaleString()}</div>${me && (me.username===name || me.username===v.by || me.isAdmin) ? `<button class="btn-dark" style="background:#7f1d1d" onclick="deleteMedia('clip','${esc(v.id)}','${esc(name)}')">Hapus Klip</button>` : ''}</div></div>`).join('') : '');
+}
+async function deleteMedia(kind,id,name){
+  const ok = await modalPrompt(kind==='vod'?'Hapus Rekaman':'Hapus Klip','Ketik HAPUS untuk menghapus permanen','');
+  if (ok !== 'HAPUS') return;
+  await api(`/api/media/${kind}/${id}`,{method:'DELETE'}); toast('Terhapus'); loadMedia(name);
 }
 async function makeClip(name) {
   if (!me) return go('#/login');
@@ -357,7 +362,7 @@ async function toggleFollow(name) {
 }
 
 let avatarData = '', bannerData = '';
-function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d;}; img.src=URL.createObjectURL(f); }
+function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d; const pv=document.getElementById(kind+'Preview'); if(pv){pv.src=d;pv.style.display='block';} toast('Foto siap, klik Simpan Profil');}; img.src=URL.createObjectURL(f); }
 function dashTab(name){
   document.querySelectorAll('.dashTabs button').forEach((b)=>b.classList.toggle('on',b.dataset.tab===name));
   const map={ringkasan:['Analytics','Statistik','Pending','Menunggu'],pendapatan:['Promosi','Pencairan','Alert'],profil:['Profil streamer','Link Sosial Media','Link Donasi','Keamanan'],moderasi:['Moderasi','Polling']};
@@ -399,8 +404,12 @@ async function dashboard() {
       <h3>${t('profile')}</h3>
       <label>${t('displayName')}</label><input id="displayName" value="${esc(me.displayName || '')}">
       <label>${t('bio')}</label><textarea id="bio" rows="3" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(me.bio || '')}</textarea>
-      <label>${t('avatar')}</label><input type="file" accept="image/*" onchange="readImage(this,'avatar')">
-      <label>${t('banner')}</label><input type="file" accept="image/*" onchange="readImage(this,'banner')">
+      <label>${t('avatar')}</label>
+      ${me.avatar ? `<img id="avatarPreview" src="${esc(me.avatar)}" style="width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:6px 0">` : `<img id="avatarPreview" style="width:84px;height:84px;border-radius:50%;object-fit:cover;display:none;margin:6px 0">`}
+      <input id="avatarFile" type="file" accept="image/*" onchange="readImage(this,'avatar')">
+      <label>${t('banner')}</label>
+      ${me.banner ? `<img id="bannerPreview" src="${esc(me.banner)}" style="width:100%;max-height:160px;border-radius:14px;object-fit:cover;display:block;margin:6px 0">` : `<img id="bannerPreview" style="width:100%;max-height:160px;border-radius:14px;object-fit:cover;display:none;margin:6px 0">`}
+      <input id="bannerFile" type="file" accept="image/*" onchange="readImage(this,'banner')">
       <h3>Link Sosial Media</h3>
       <label>YouTube</label><input id="socialYoutube" value="${esc(me.socials?.youtube || '')}" placeholder="https://youtube.com/@...">
       <label>X / Twitter</label><input id="socialX" value="${esc(me.socials?.x || '')}" placeholder="https://x.com/...">
@@ -473,6 +482,9 @@ async function requestPayout(){ await api('/api/me/payout',{method:'POST',body:J
 async function requestPromotion(){ const d=await api('/api/me/promotion',{method:'POST',body:JSON.stringify({days:+document.getElementById('promoDays').value})}); showPaymentMethods('Pembayaran Promosi', d.paymentMethods, d.paymentLink, d.qrisImage); toast('Pending approval'); if(d.paymentLink)window.open(d.paymentLink,'_blank'); dashboard(); }
 async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
 async function saveChannel() {
+  for (let i=0;i<20;i++) { const af=document.getElementById('avatarFile'), bf=document.getElementById('bannerFile');
+    if ((!af?.files?.length || avatarData) && (!bf?.files?.length || bannerData)) break;
+    await new Promise((r)=>setTimeout(r,150)); }
   try {
     me = await api('/api/me/channel', { method: 'PUT', body: JSON.stringify({ title: document.getElementById('title').value, category: document.getElementById('category').value, memberPrice: +document.getElementById('memberPrice').value, memberLink: document.getElementById('memberLink').value, memberOnlyChat: document.getElementById('memberOnlyChat').checked,
       displayName:document.getElementById('displayName').value,bio:document.getElementById('bio').value,socialLinks:document.getElementById('socialLinks').value,
