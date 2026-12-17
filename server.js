@@ -156,11 +156,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/register' && req.method === 'POST') {
       const { username, password } = await readBody(req);
       const name = String(username || '').trim().toLowerCase();
-      if (!/^[a-z0-9_]{3,24}$/.test(name)) return send(res, 400, { error: 'Username 3-24 karakter: huruf cilik, angka, underscore.' });
-      if (String(password || '').length < 6) return send(res, 400, { error: 'Password minimal 6 karakter.' });
-      if (userByName(name)) return send(res, 409, { error: 'Username wis dipakai.' });
+      if (!/^[a-z0-9_]{3,24}$/.test(name)) return send(res, 400, { error: 'Username must be 3-24 characters: lowercase letters, numbers, underscore.' });
+      if (String(password || '').length < 6) return send(res, 400, { error: 'Password must be at least 6 characters.' });
+      if (userByName(name)) return send(res, 409, { error: 'Username is already taken.' });
       const { salt, hash } = hashPassword(String(password));
-      const user = { username: name, salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live bareng ${name}`, category: 'Just Chatting', createdAt: Date.now() };
+      const user = { username: name, salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now() };
       db.users.push(user); saveDb();
       res.setHeader('Set-Cookie', `liveky=${makeSession(name)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
       return send(res, 201, { ok: true, username: name });
@@ -168,7 +168,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/login' && req.method === 'POST') {
       const { username, password } = await readBody(req);
       const user = userByName(String(username || '').trim().toLowerCase());
-      if (!user || !checkPassword(String(password || ''), user)) return send(res, 401, { error: 'Username utawa password salah.' });
+      if (!user || !checkPassword(String(password || ''), user)) return send(res, 401, { error: 'Wrong username or password.' });
       res.setHeader('Set-Cookie', `liveky=${makeSession(user.username)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
       return send(res, 200, { ok: true, username: user.username });
     }
@@ -191,10 +191,10 @@ const server = http.createServer(async (req, res) => {
     const chMatch = /^\/api\/channels\/([a-z0-9_]+)(\/follow)?$/.exec(p);
     if (chMatch) {
       const target = userByName(chMatch[1]);
-      if (!target) return send(res, 404, { error: 'Channel ora ana.' });
+      if (!target) return send(res, 404, { error: 'Channel not found.' });
       if (chMatch[2] && req.method === 'POST') {
-        if (!me) return send(res, 401, { error: 'Login dhisik.' });
-        if (me.username === target.username) return send(res, 400, { error: 'Ora bisa follow channel dewek.' });
+        if (!me) return send(res, 401, { error: 'Please log in first.' });
+        if (me.username === target.username) return send(res, 400, { error: 'You cannot follow your own channel.' });
         const i = db.follows.findIndex((f) => f.channel === target.username && f.user === me.username);
         if (i >= 0) db.follows.splice(i, 1); else db.follows.push({ channel: target.username, user: me.username });
         saveDb();
@@ -203,7 +203,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, publicChannel(target, me));
     }
     if (p === '/api/me/channel' && req.method === 'PUT') {
-      if (!me) return send(res, 401, { error: 'Login dhisik.' });
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
       const { title, category } = await readBody(req);
       if (title != null) me.title = String(title).slice(0, 120) || me.title;
       if (category != null && CATEGORIES.includes(category)) me.category = category;
@@ -211,14 +211,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP });
     }
     if (p === '/api/me/streamkey/regenerate' && req.method === 'POST') {
-      if (!me) return send(res, 401, { error: 'Login dhisik.' });
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
       me.streamKey = crypto.randomBytes(16).toString('hex');
       saveDb(); stopHls(me.username);
       return send(res, 200, { streamKey: me.streamKey });
     }
     if (p.startsWith('/hls/')) {
       const file = path.join(HLS_DIR, p.slice(5));
-      if (!file.startsWith(HLS_DIR) || !fs.existsSync(file)) return send(res, 404, { error: 'Ora ana siaran.' });
+      if (!file.startsWith(HLS_DIR) || !fs.existsSync(file)) return send(res, 404, { error: 'No stream.' });
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
       return fs.createReadStream(file).pipe(res);
     }
@@ -247,7 +247,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.type !== 'chat') return;
-    if (!me) return ws.send(JSON.stringify({ type: 'error', error: 'Login dhisik ben bisa chat.' }));
+    if (!me) return ws.send(JSON.stringify({ type: 'error', error: 'Log in to chat.' }));
     const text = String(m.text || '').trim().slice(0, 300);
     if (!text) return;
     const msg = { from: me.username, text, at: Date.now() };

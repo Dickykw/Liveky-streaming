@@ -1,11 +1,20 @@
 const app = document.getElementById('app');
+let lang = localStorage.getItem('liveky-lang') || 'id';
+const T = {
+  id:{all:'Semua',liveNow:'sedang live',viewers:'penonton',followers:'pengikut',noChannel:'Belum ada channel. Daftar dulu, buat channel kamu sendiri.',register:'Daftar akun',login:'Masuk',regSub:'Satu akun = satu channel + stream key sendiri.',loginSub:'Masuk untuk menonton, chat, follow, atau live.',password:'Password',registerBtn:'Daftar',haveAccount:'Sudah punya akun?',noAccount:'Belum punya akun?',channelNotFound:'Channel tidak ditemukan.',following:'Mengikuti \u2713',follow:'Follow',live:'\uD83D\uDD34 Sedang live',offline:'Channel sedang offline.',chatPlaceholder:'Tulis pesan\u2026',chatLogin:'Login dulu untuk chat',send:'Kirim',status:'Status',liveTitle:'Judul live',category:'Kategori',save:'Simpan',saved:'Tersimpan \u2713',howLive:'Cara live dari HP (PRISM)',prismSub:'Di PRISM pilih Custom RTMP, isi:',server:'Server',keySecret:'Stream key bersifat rahasia, jangan dibagikan. Jika bocor, buat ulang:',regen:'Buat ulang stream key',viewChannel:'Lihat channel saya',regenConfirm:'Stream key lama langsung tidak bisa dipakai. Lanjut?',failed:t('failed'),logout:'Keluar'},
+  en:{all:'All',liveNow:'live now',viewers:'viewers',followers:'followers',noChannel:'No channels yet. Register and create your own channel.',register:'Create account',login:'Log in',regSub:'One account = one channel + your own stream key.',loginSub:'Log in to watch, chat, follow, or go live.',password:'Password',registerBtn:'Register',haveAccount:'Already have an account?',noAccount:'No account yet?',channelNotFound:'Channel not found.',following:'Following \u2713',follow:'Follow',live:'\uD83D\uDD34 Live now',offline:'Channel is offline.',chatPlaceholder:'Write a message\u2026',chatLogin:'Log in to chat',send:'Send',status:'Status',liveTitle:'Stream title',category:'Category',save:'Save',saved:'Saved \u2713',howLive:'How to go live from your phone (PRISM)',prismSub:'In PRISM choose Custom RTMP and enter:',server:'Server',keySecret:'Your stream key is secret, do not share it. If it leaks, regenerate it:',regen:'Regenerate stream key',viewChannel:'View my channel',regenConfirm:'The old stream key will stop working immediately. Continue?',failed:'Failed',logout:'Log out'}
+};
+const t=(k)=>T[lang][k]||k;
+function setLang(v){lang=v;localStorage.setItem('liveky-lang',v);document.documentElement.lang=v;applyLang();route();}
+function applyLang(){const sel=document.getElementById('langSel');if(sel)sel.value=lang;document.getElementById('btnAuth').textContent=t('login');document.getElementById('btnOut').textContent=t('logout');}
+
 let me = null, ws = null, hlsTimer = null;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const go = (h) => { location.hash = h; };
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Gagal');
+  if (!r.ok) throw new Error(d.error || t('failed'));
   return d;
 }
 async function loadMe() {
@@ -24,38 +33,38 @@ async function home(cat = '') {
   ]);
   app.innerHTML = `
     <div class="cats">
-      <button class="${!cat ? 'on' : ''}" onclick="home('')">Semua</button>
+      <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
       ${categories.map((c) => `<button class="${cat === c ? 'on' : ''}" onclick="home('${esc(c)}')">${esc(c)}</button>`).join('')}
     </div>
-    <h2>${cat ? esc(cat) : 'Channel'} ${channels.some((c) => c.live) ? '— lagi live' : ''}</h2>
+    <h2>${cat ? esc(cat) : 'Channel'} ${channels.some((c) => c.live) ? '— '+t('liveNow') : ''}</h2>
     <div class="grid">
       ${channels.map((c) => `
         <div class="card" onclick="go('#/channel/${esc(c.username)}')">
           <div class="thumb">${esc(c.username[0].toUpperCase())}
             ${c.live ? '<span class="badge">LIVE</span>' : ''}
-            ${c.live ? `<span class="viewers">👁 ${c.viewers} penonton</span>` : ''}
+            ${c.live ? `<span class="viewers">👁 ${c.viewers} ${t('viewers')}</span>` : ''}
           </div>
           <div class="body">
             <h3>${esc(c.title)}</h3>
-            <div class="muted">@${esc(c.username)} · ${c.followers} pengikut</div>
+            <div class="muted">@${esc(c.username)} · ${c.followers} ${t('followers')}</div>
             <div class="tag">${esc(c.category)}</div>
           </div>
-        </div>`).join('') || '<p class="muted">Durung ana channel. Daftar dhisik, gawe channel-mu dewek.</p>'}
+        </div>`).join('') || '<p class="muted">'+t('noChannel')+'</p>'}
     </div>`;
 }
 
 function authPage(mode) {
   app.innerHTML = `
     <div class="panel">
-      <h2>${mode === 'register' ? 'Daftar akun' : 'Masuk'}</h2>
-      <p class="muted">${mode === 'register' ? 'Siji akun = siji channel + stream key dewek.' : 'Masuk nggo nonton, chat, follow, utawa live.'}</p>
+      <h2>${mode === 'register' ? t('register') : t('login')}</h2>
+      <p class="muted">${mode === 'register' ? t('regSub') : t('loginSub')}</p>
       <label>Username</label><input id="u" autocomplete="username">
-      <label>Password</label><input id="p" type="password" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}">
+      <label>${t('password')}</label><input id="p" type="password" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}">
       <p class="err" id="err"></p>
-      <button class="btn-green" style="width:100%" onclick="doAuth('${mode}')">${mode === 'register' ? 'Daftar' : 'Masuk'}</button>
+      <button class="btn-green" style="width:100%" onclick="doAuth('${mode}')">${mode === 'register' ? t('registerBtn') : t('login')}</button>
       <p class="muted" style="text-align:center">${mode === 'register'
-        ? 'Wis duwe akun? <a href="#/login" style="color:var(--green)">Masuk</a>'
-        : 'Durung duwe akun? <a href="#/register" style="color:var(--green)">Daftar</a>'}</p>
+        ? t('haveAccount')+' <a href="#/login" style="color:var(--green)">'+t('login')+'</a>'
+        : t('noAccount')+' <a href="#/register" style="color:var(--green)">'+t('registerBtn')+'</a>'}</p>
     </div>`;
 }
 async function doAuth(mode) {
@@ -67,25 +76,25 @@ async function doAuth(mode) {
 
 async function channelPage(name) {
   const c = await api('/api/channels/' + name).catch(() => null);
-  if (!c) { app.innerHTML = '<p>Channel ora ana.</p>'; return; }
+  if (!c) { app.innerHTML = '<p>'+t('channelNotFound')+'</p>'; return; }
   app.innerHTML = `
     <div class="watch">
       <div>
         <video id="player" controls autoplay muted playsinline></video>
         <h2 style="margin:12px 0 4px">${esc(c.title)}</h2>
         <div class="row">
-          <span class="muted">@${esc(c.username)} · <span class="tag">${esc(c.category)}</span> · <span id="fcount">${c.followers}</span> pengikut · <span id="vcount">${c.viewers}</span> penonton</span>
+          <span class="muted">@${esc(c.username)} · <span class="tag">${esc(c.category)}</span> · <span id="fcount">${c.followers}</span> ${t('followers')} · <span id="vcount">${c.viewers}</span> ${t('viewers')}</span>
           <span style="flex:1"></span>
-          <button class="btn-green" id="followBtn" onclick="toggleFollow('${esc(c.username)}')">${c.following ? 'Mengikuti ✓' : 'Follow'}</button>
+          <button class="btn-green" id="followBtn" onclick="toggleFollow('${esc(c.username)}')">${c.following ? t('following') : t('follow')}</button>
         </div>
-        <p class="muted" id="liveState">${c.live ? '🔴 Lagi live' : 'Channel lagi offline.'}</p>
+        <p class="muted" id="liveState">${c.live ? t('live') : t('offline')}</p>
       </div>
       <div class="chat">
         <div style="padding:11px;border-bottom:1px solid var(--line);font-weight:800">Chat</div>
         <div class="msgs" id="msgs"></div>
         <form onsubmit="sendChat(event)">
-          <input id="chatInput" placeholder="${me ? 'Tulis pesan…' : 'Login dhisik ben bisa chat'}" ${me ? '' : 'disabled'}>
-          <button class="btn-green" ${me ? '' : 'disabled'}>Kirim</button>
+          <input id="chatInput" placeholder="${me ? t('chatPlaceholder') : t('chatLogin')}" ${me ? '' : 'disabled'}>
+          <button class="btn-green" ${me ? '' : 'disabled'}>${t('send')}</button>
         </form>
       </div>
     </div>`;
@@ -102,7 +111,7 @@ async function channelPage(name) {
   hlsTimer = setInterval(async () => {
     const fresh = await api('/api/channels/' + name).catch(() => null);
     if (!fresh) return;
-    document.getElementById('liveState').textContent = fresh.live ? '🔴 Lagi live' : 'Channel lagi offline.';
+    document.getElementById('liveState').textContent = fresh.live ? t('live') : t('offline');
     if (fresh.live && !video.src) tryPlay();
   }, 8000);
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?channel=${encodeURIComponent(name)}`);
@@ -113,7 +122,7 @@ async function channelPage(name) {
     if (m.type === 'history') { box.innerHTML = m.messages.map(chatLine).join(''); box.scrollTop = box.scrollHeight; }
     if (m.type === 'chat') { box.insertAdjacentHTML('beforeend', chatLine(m)); box.scrollTop = box.scrollHeight; }
     if (m.type === 'viewers') document.getElementById('vcount').textContent = m.viewers;
-    if (m.type === 'live') document.getElementById('liveState').textContent = m.live ? '🔴 Lagi live' : 'Channel lagi offline.';
+    if (m.type === 'live') document.getElementById('liveState').textContent = m.live ? t('live') : t('offline');
   };
 }
 const chatLine = (m) => `<div><span class="from">${esc(m.from)}:</span> ${esc(m.text)}</div>`;
@@ -127,7 +136,7 @@ async function toggleFollow(name) {
   if (!me) return go('#/login');
   try {
     const c = await api(`/api/channels/${name}/follow`, { method: 'POST' });
-    document.getElementById('followBtn').textContent = c.following ? 'Mengikuti ✓' : 'Follow';
+    document.getElementById('followBtn').textContent = c.following ? t('following') : t('follow');
     document.getElementById('fcount').textContent = c.followers;
   } catch (e) { alert(e.message); }
 }
@@ -138,30 +147,30 @@ async function dashboard() {
   app.innerHTML = `
     <div class="panel">
       <h2>Dashboard @${esc(me.username)}</h2>
-      <p class="muted">Status: ${me.live ? '🔴 Lagi live' : 'Offline'} · ${me.followers} pengikut</p>
-      <label>Judul live</label><input id="title" value="${esc(me.title)}">
-      <label>Kategori</label>
+      <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
+      <label>${t('liveTitle')}</label><input id="title" value="${esc(me.title)}">
+      <label>${t('category')}</label>
       <select id="category">${categories.map((c) => `<option ${c === me.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <p class="err" id="err"></p>
-      <button class="btn-green" onclick="saveChannel()">Simpen</button>
-      <h3 style="margin-top:26px">Cara live sekang HP (PRISM)</h3>
-      <p class="muted">Neng PRISM pilih Custom RTMP, isi:</p>
-      <p>Server: <code>${esc(me.rtmpUrl)}</code></p>
+      <button class="btn-green" onclick="saveChannel()">${t('save')}</button>
+      <h3 style="margin-top:26px">${t('howLive')}</h3>
+      <p class="muted">${t('prismSub')}</p>
+      <p>${t('server')}: <code>${esc(me.rtmpUrl)}</code></p>
       <p>Stream key: <code id="skey">${esc(me.streamKey)}</code></p>
-      <p class="muted">Stream key iku rahasia, aja dibagekna. Nek bocor, regenerasi:</p>
-      <button class="btn-dark" onclick="regenKey()">Regenerasi stream key</button>
-      <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">Deleng channel-ku</button></p>
+      <p class="muted">${t('keySecret')}</p>
+      <button class="btn-dark" onclick="regenKey()">${t('regen')}</button>
+      <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
 async function saveChannel() {
   try {
     me = await api('/api/me/channel', { method: 'PUT', body: JSON.stringify({ title: document.getElementById('title').value, category: document.getElementById('category').value }) });
     document.getElementById('err').style.color = 'var(--green)';
-    document.getElementById('err').textContent = 'Kesimpen ✓';
+    document.getElementById('err').textContent = t('saved');
   } catch (e) { document.getElementById('err').textContent = e.message; }
 }
 async function regenKey() {
-  if (!confirm('Stream key lawas langsung ora bisa dipakai. Lanjut?')) return;
+  if (!confirm(t('regenConfirm'))) return;
   const d = await api('/api/me/streamkey/regenerate', { method: 'POST' });
   me.streamKey = d.streamKey;
   document.getElementById('skey').textContent = d.streamKey;
@@ -180,4 +189,5 @@ async function route() {
   return home();
 }
 window.addEventListener('hashchange', route);
+applyLang();
 loadMe().then(route);

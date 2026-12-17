@@ -40,9 +40,10 @@ code{background:#0f1418;border:1px solid var(--line);border-radius:6px;padding:3
   <div class="logo" onclick="go('#/')" style="cursor:pointer">LIVE<b>KY</b></div>
   <div class="sp"></div>
   <span id="who" class="muted"></span>
+  <select id="langSel" onchange="setLang(this.value)" style="width:auto;padding:8px"><option value="id">ID</option><option value="en">EN</option></select>
   <button class="btn-dark hidden" id="btnDash" onclick="go('#/dashboard')">Dashboard</button>
-  <button class="btn-green" id="btnAuth" onclick="go('#/login')">Masuk</button>
-  <button class="btn-dark hidden" id="btnOut" onclick="logout()">Keluar</button>
+  <button class="btn-green" id="btnAuth" onclick="go('#/login')">Login</button>
+  <button class="btn-dark hidden" id="btnOut" onclick="logout()">Logout</button>
 </header>
 <main id="app"></main>
 <script src="/hls.min.js"></script>
