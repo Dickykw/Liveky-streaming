@@ -36,6 +36,40 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
 .err{color:#ff6b6b;font-size:14px;min-height:18px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 code{background:#0f1418;border:1px solid var(--line);border-radius:6px;padding:3px 7px;word-break:break-all}
 .hidden{display:none}
+
+/* Liveky compact creator shell */
+:root{--bg:#0d1117;--card:#161b22;--line:#262d36;--green:#22c55e;--green-d:#052e16}
+body{font-size:14px;background:var(--bg)}
+header{padding:6px 10px;gap:6px}
+header button,button{padding:6px 10px;font-size:13px;border-radius:6px}
+main{max-width:1440px;padding:10px}
+input,select,textarea{padding:8px!important;font-size:14px!important}
+label{font-size:12px!important;margin:8px 0 3px!important}
+h2{font-size:20px}h3{font-size:15px;margin:14px 0 6px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.card{border-radius:8px}.card .body{padding:8px}
+.panel{border-radius:8px;padding:12px;max-width:760px}
+#bottomNav{display:none}
+.profileMenu{position:absolute;right:10px;top:48px;background:#161b22;border:1px solid var(--line);border-radius:8px;padding:6px;min-width:210px;z-index:50;box-shadow:0 12px 32px #000a}
+.profileMenu button{display:block;width:100%;text-align:left;background:transparent;color:var(--text)}
+.profileMenu button:hover{background:#21262d}
+.dashTabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}
+.dashTabs button{white-space:nowrap;background:#21262d;color:var(--text)}
+.dashTabs button.on{background:var(--green);color:var(--green-d)}
+.studioGrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:8px;align-items:start}
+.studioPanel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.metricStrip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.metricStrip div{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:7px}
+.metricStrip small{display:block;color:var(--muted);font-size:11px}
+@media(max-width:760px){
+  header .logo span,#btnDash,#btnAdmin{display:none}
+  main{padding:8px 8px 76px}
+  .grid{grid-template-columns:1fr 1fr;gap:6px}
+  .studioGrid{grid-template-columns:1fr}
+  #bottomNav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#0d1117f2;border-top:1px solid var(--line);z-index:60;padding:6px}
+  #bottomNav button{flex:1;background:transparent;color:var(--text);font-size:11px;padding:6px 2px}
+  #bottomNav .go{background:var(--green);color:var(--green-d);font-weight:800}
+}
 </style>
 </head>
 <body>
@@ -44,7 +78,7 @@ code{background:#0f1418;border:1px solid var(--line);border-radius:6px;padding:3
   <div class="sp"></div>
   <span id="who" class="muted"></span>
   <select id="langSel" onchange="setLang(this.value)" style="width:auto;padding:8px"><option value="id">ID</option><option value="en">EN</option></select>
-  <button class="btn-dark" onclick="go('#/rules')">Rules</button>
+  
   <button class="btn-dark hidden" id="btnNotif" onclick="go('#/notifications')">🔔</button>
   <button class="btn-dark hidden" id="btnAdmin" onclick="go('#/admin')">Admin</button>
   <button class="btn-green hidden" id="btnLive" onclick="go('#/studio')">🔴 Go Live</button>
@@ -52,10 +86,17 @@ code{background:#0f1418;border:1px solid var(--line);border-radius:6px;padding:3
   <button class="btn-green" id="btnAuth" onclick="go('#/login')">Login</button>
   <button class="btn-dark hidden" id="btnOut" onclick="logout()">Logout</button>
 </header>
+<nav id="bottomNav">
+  <button onclick="go('#/')">🏠<br>Beranda</button>
+  <button onclick="go('#/')">🔎<br>Telusuri</button>
+  <button class="go" onclick="go('#/studio')">🔴<br>Go Live</button>
+  <button onclick="go('#/notifications')">🔔<br>Aktivitas</button>
+  <button onclick="profileMenu()">👤<br>Profil</button>
+</nav>
 <main id="app"></main>
-<script src="/hls.min.js?v=21"></script>
+<script src="/hls.min.js?v=22"></script>
 <script src="https://cdn.jsdelivr.net/npm/p2p-media-loader-hlsjs@5/dist/p2p-media-loader-hlsjs.iife.min.js"></script>
-<script src="/app.js?v=21"></script>
+<script src="/app.js?v=22"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});</script>
 </body>
 </html>

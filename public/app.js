@@ -19,7 +19,7 @@ async function api(path, opts = {}) {
 }
 async function loadMe() {
   me = (await api('/api/me')).user;
-  document.getElementById('who').innerHTML = me ? `<button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')" style="display:flex;align-items:center;gap:7px">${me.avatar ? `<img src="${esc(me.avatar)}" style="width:26px;height:26px;border-radius:50%;object-fit:cover">` : ''}${esc(me.displayName || me.username)}</button>` : '';
+  document.getElementById('who').innerHTML = me ? `<button class="btn-dark" onclick="profileMenu()" style="display:flex;align-items:center;gap:7px">${me.avatar ? `<img src="${esc(me.avatar)}" style="width:26px;height:26px;border-radius:50%;object-fit:cover">` : ''}${esc(me.displayName || me.username)}</button>` : '';
   document.getElementById('btnAuth').classList.toggle('hidden', !!me);
   document.getElementById('btnOut').classList.toggle('hidden', !me);
   document.getElementById('btnDash').classList.toggle('hidden', !me);
@@ -27,6 +27,21 @@ async function loadMe() {
   document.getElementById('btnNotif').classList.toggle('hidden', !me);
   document.getElementById('btnAdmin').classList.toggle('hidden', !(me && me.isAdmin));
   document.getElementById('btnNotif').textContent = '🔔' + (me && me.unread ? ' ' + me.unread : '');
+}
+function profileMenu(){
+  document.querySelector('.profileMenu')?.remove();
+  if(!me){ go('#/login'); return; }
+  const d=document.createElement('div'); d.className='profileMenu';
+  d.innerHTML=`<div style="padding:8px"><b>${esc(me.displayName||me.username)}</b><br><span class="muted">@${esc(me.username)}</span></div>
+  <button onclick="go('#/channel/${esc(me.username)}')">👤 Channel Saya</button>
+  <button onclick="go('#/studio')">🔴 Stream Manager</button>
+  <button onclick="go('#/dashboard')">📊 Dashboard</button>
+  <button onclick="go('#/settings')">⚙️ Pengaturan</button>
+  ${me.isAdmin?'<button onclick="go(\'#/admin\')">🛡️ Admin</button>':''}
+  <button onclick="go('#/rules')">📜 Aturan</button>
+  <button onclick="logout()">Keluar</button>`;
+  document.body.appendChild(d);
+  setTimeout(()=>document.addEventListener('click',function h(e){if(!d.contains(e.target)){d.remove();document.removeEventListener('click',h);}}),0);
 }
 async function resetRequest(){ const u=document.getElementById('username').value.trim(); await api('/api/auth/reset-request',{method:'POST',body:JSON.stringify({username:u})}); alert('Minta link reset ke admin / cek email jika SMTP aktif'); }
 async function logout() { await api('/api/logout', { method: 'POST' }); await loadMe(); go('#/'); route(); }
@@ -319,12 +334,30 @@ async function toggleFollow(name) {
 
 let avatarData = '', bannerData = '';
 function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d;}; img.src=URL.createObjectURL(f); }
+function dashTab(name){
+  document.querySelectorAll('.dashTabs button').forEach((b)=>b.classList.toggle('on',b.dataset.tab===name));
+  const map={ringkasan:['Analytics','Statistik','Pending','Menunggu'],pendapatan:['Promosi','Pencairan','Alert'],profil:['Profil streamer','Keamanan'],moderasi:['Moderasi','Polling']};
+  const keys=map[name]||[];
+  document.querySelectorAll('.panel h3').forEach((h)=>{
+    let show=name==='semua'||keys.some((k)=>h.textContent.includes(k));
+    let el=h; el.style.display=show?'':'none';
+    el=el.nextElementSibling;
+    while(el&&el.tagName!=='H3'){ el.style.display=show?'':'none'; el=el.nextElementSibling; }
+  });
+}
 async function dashboard() {
   if (!me) return go('#/login');
   const [{ categories }, manage, promo, payout] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]})), api('/api/me/promotion').catch(()=>({promotions:[],paymentLink:''})), api('/api/me/payout').catch(()=>({balance:0,payouts:[]}))]);
   app.innerHTML = `
     <div class="panel">
       <h2>Dashboard @${esc(me.username)}</h2>
+      <div class="dashTabs">
+        <button data-tab="semua" class="on" onclick="dashTab('semua')">Semua</button>
+        <button data-tab="ringkasan" onclick="dashTab('ringkasan')">Ringkasan</button>
+        <button data-tab="pendapatan" onclick="dashTab('pendapatan')">Pendapatan</button>
+        <button data-tab="profil" onclick="dashTab('profil')">Profil & Pengaturan</button>
+        <button data-tab="moderasi" onclick="dashTab('moderasi')">Moderasi</button>
+      </div>
       <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
       <label>${t('liveTitle')}</label><input id="title" value="${esc(me.title)}">
       <label>${t('category')}</label>
@@ -413,8 +446,9 @@ async function regenKey() {
 async function studioPage() {
   if (!me) return authPage('login');
   const [{ categories }] = await Promise.all([api('/api/categories')]);
-  app.innerHTML = `<div class="panel" style="max-width:680px">
-    <h2>🔴 Go Live</h2>
+  app.innerHTML = `<div class="studioGrid"><div class="studioPanel">
+    <h2>🔴 Stream Manager</h2>
+    <div class="metricStrip"><div><small>Status</small><b id="mStatus">Offline</b></div><div><small>Penonton</small><b>${me.viewers||0}</b></div><div><small>Pengikut</small><b>${me.followers||0}</b></div><div><small>Member</small><b>${me.members||0}</b></div><div><small>Views</small><b>${me.views||0}</b></div></div>
     <p class="muted">Profil: <b>${esc(me.displayName || me.username)}</b> @${esc(me.username)}</p>
     <label>${t('liveTitle')}</label><input id="studioTitle" value="${esc(me.title || '')}">
     <label>${t('category')}</label><select id="studioCategory">${categories.map((c)=>`<option ${c===me.category?'selected':''}>${esc(c)}</option>`).join('')}</select>
@@ -437,8 +471,20 @@ async function studioPage() {
     </ol>
     <p class="muted">Stream key rahasia, aja dibagikna. Nek wis Go Live neng PRISM, channel Mas otomatis tampil LIVE neng beranda Liveky.</p>
     <p class="err" id="studioErr"></p>
-  </div>`;
+  </div><div class="studioPanel"><h3>Chat Live</h3><div id="studioChat" style="height:420px;overflow:auto"></div>
+  <div class="row"><input id="studioChatInput" placeholder="Kirim pesan..." style="flex:1"><button class="btn-green" onclick="sendStudioChat()">Kirim</button></div>
+  <h3>Tindakan Cepat</h3><p><button class="btn-dark" onclick="go('#/dashboard')">Dashboard</button> <button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">Channel</button></p>
+  </div></div>`;
+  connectStudioChat();
 }
+function connectStudioChat(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?channel='+encodeURIComponent(me.username));
+  ws.onmessage=(e)=>{ const m=JSON.parse(e.data); const box=document.getElementById('studioChat'); if(!box)return;
+    if(m.type==='history') box.innerHTML=m.messages.map((x)=>`<p><b>${esc(x.from)}:</b> ${esc(x.text)}</p>`).join('');
+    if(m.type==='chat') box.innerHTML+=`<p><b>${esc(m.from)}:</b> ${esc(m.text)}</p>`;
+    box.scrollTop=box.scrollHeight; };
+}
+function sendStudioChat(){ const i=document.getElementById('studioChatInput'); if(ws&&i.value.trim()){ws.send(JSON.stringify({type:'chat',text:i.value.trim()}));i.value='';} }
 let camStream=null, camFacing='user', mediaRecorder=null, liveSocket=null, directLive=false;
 async function openCamera(){
   camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:720},height:{ideal:1280}},audio:true});
@@ -472,7 +518,7 @@ async function toggleDirectLive(){
     mediaRecorder = new MediaRecorder(camStream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:96000});
     mediaRecorder.ondataavailable=async(e)=>{ if(e.data.size && liveSocket.readyState===1) liveSocket.send(await e.data.arrayBuffer()); };
     mediaRecorder.start(1000);
-    directLive=true; btn.textContent='⏹️ Berhenti Live'; status.textContent='🔴 LIVE sekarang di channel kamu. Jangan tutup halaman ini.';
+    directLive=true; btn.textContent='⏹️ Berhenti Live'; status.textContent='🔴 LIVE sekarang di channel kamu. Jangan tutup halaman ini.'; const ms=document.getElementById('mStatus'); if(ms)ms.textContent='LIVE';
   };
   liveSocket.onclose=()=>{ if(directLive){directLive=false;btn.textContent='🔴 Mulai Live Sekarang';status.textContent='Koneksi live terputus.';} };
 }
@@ -488,6 +534,7 @@ async function route() {
   if (h.startsWith('#/login')) { authPage('login'); const q=new URLSearchParams(h.split('?')[1]||''); if(q.get('social')) document.getElementById('err').textContent=q.get('social')==='failed'?t('socialFailed'):t('socialOff'); return; }
   if (h === '#/register') return authPage('register');
   if (h === '#/dashboard') return dashboard();
+  if (h === '#/settings') return dashboard().then(()=>dashTab('profil'));
   if (h === '#/studio') return studioPage();
   if (h === '#/notifications') return notificationsPage();
   if (h === '#/rules') return rulesPage();
