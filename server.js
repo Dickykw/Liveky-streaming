@@ -113,7 +113,7 @@ function startHls(user, browserInput = false) {
     '-filter_complex', `[0:v]split=4[v720][v480][v360][vrec];[v720]${scale(720)}[o720];[v480]${scale(480)}[o480];[v360]${scale(360)}[o360];[vrec]${scale(720)}[orec]`];
   for (const q of qualities) {
     args.push('-map', `[o${q.h}]`, '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', q.vb, '-maxrate', q.vb, '-bufsize', q.vb,
-      '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
+      '-g', '30', '-keyint_min', '30', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-f', 'hls', '-hls_time', '1', '-hls_list_size', '4',
       '-hls_flags', 'delete_segments+independent_segments', '-hls_segment_filename', path.join(dir, q.name, 'seg' + session + '-%05d.ts'), path.join(dir, q.name, 'index.m3u8'));
   }
   args.push('-map', '[orec]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '2500k', '-c:a', 'aac', '-b:a', '96k', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', recording);

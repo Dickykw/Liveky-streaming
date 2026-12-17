@@ -172,7 +172,7 @@ async function channelPage(name) {
   const tryPlay = () => {
     if (window.Hls && Hls.isSupported()) {
       const HlsP2P = window.p2pml && p2pml.hlsjs && p2pml.hlsjs.HlsJsP2PEngine ? p2pml.hlsjs.HlsJsP2PEngine.injectMixin(Hls) : Hls;
-      hls = new HlsP2P({ liveSyncDurationCount: 3 });
+      hls = new HlsP2P({ liveSyncDurationCount: 2, maxBufferLength: 6, liveMaxLatencyDurationCount: 4 });
       hls.loadSource(c.hls); hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, () => { video.play().catch(() => {}); const sel=document.getElementById('qualitySel'); if(sel){sel.innerHTML=`<option value="-1">${t('auto')}</option>`+hls.levels.map((l,i)=>`<option value="${i}">${l.height || l.name || (i+1)}p</option>`).join('');} window.livekyHls=hls; });
     } else { video.src = c.hls; video.play().catch(() => {}); }
