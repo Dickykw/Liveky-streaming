@@ -9,6 +9,8 @@ function setLang(v){lang=v;localStorage.setItem('liveky-lang',v);document.docume
 function applyLang(){const sel=document.getElementById('langSel');if(sel)sel.value=lang;document.getElementById('btnAuth').textContent=t('login');document.getElementById('btnOut').textContent=t('logout');}
 
 let me = null, ws = null, hlsTimer = null;
+const ICONS={user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',live:'<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/>',dash:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',shield:'<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',doc:'<path d="M6 2h9l5 5v15H6zM14 2v6h6"/>',clip:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5 20 19M8.5 16.5 20 5"/>',flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10.3 21a2 2 0 0 0 3.4 0"/>'};
+const icon=(n)=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px">${ICONS[n]||''}</svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const go = (h) => { location.hash = h; };
 async function api(path, opts = {}) {
@@ -26,19 +28,19 @@ async function loadMe() {
   document.getElementById('btnLive').classList.toggle('hidden', !me);
   document.getElementById('btnNotif').classList.toggle('hidden', !me);
   document.getElementById('btnAdmin').classList.toggle('hidden', !(me && me.isAdmin));
-  document.getElementById('btnNotif').textContent = '🔔' + (me && me.unread ? ' ' + me.unread : '');
+  document.getElementById('btnNotif').innerHTML = icon('bell') + (me && me.unread ? me.unread : '');
 }
 function profileMenu(){
   document.querySelector('.profileMenu')?.remove();
   if(!me){ go('#/login'); return; }
   const d=document.createElement('div'); d.className='profileMenu';
   d.innerHTML=`<div style="padding:8px"><b>${esc(me.displayName||me.username)}</b><br><span class="muted">@${esc(me.username)}</span></div>
-  <button onclick="go('#/channel/${esc(me.username)}')">👤 Channel Saya</button>
-  <button onclick="go('#/studio')">🔴 Stream Manager</button>
-  <button onclick="go('#/dashboard')">📊 Dashboard</button>
-  <button onclick="go('#/settings')">⚙️ Pengaturan</button>
-  ${me.isAdmin?'<button onclick="go(\'#/admin\')">🛡️ Admin</button>':''}
-  <button onclick="go('#/rules')">📜 Aturan</button>
+  <button onclick="go('#/channel/${esc(me.username)}')">${icon('user')}Channel Saya</button>
+  <button onclick="go('#/studio')">Stream Manager</button>
+  <button onclick="go('#/dashboard')">${icon('dash')}Dashboard</button>
+  <button onclick="go('#/settings')">${icon('gear')}Pengaturan</button>
+  ${me.isAdmin?'<button onclick="go(\'#/admin\')">${icon('shield')}Admin</button>':''}
+  <button onclick="go('#/rules')">${icon('doc')}Aturan</button>
   <button onclick="logout()">Keluar</button>`;
   document.body.appendChild(d);
   setTimeout(()=>document.addEventListener('click',function h(e){if(!d.contains(e.target)){d.remove();document.removeEventListener('click',h);}}),0);
@@ -119,9 +121,9 @@ async function channelPage(name) {
         ${c.banner ? `<img src="${esc(c.banner)}" style="width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:10px">` : ''}
         <div style="position:relative"><video id="player" controls autoplay muted playsinline></video><div id="alertBox" class="hidden" style="position:absolute;inset:auto 12px 12px 12px;background:#000d;border:2px solid var(--green);border-radius:12px;padding:14px;text-align:center;font-weight:800"></div></div>
         <div class="row" style="margin-top:8px"><span class="muted">${t('quality')}</span><select id="qualitySel" style="width:auto" onchange="setQuality(this.value)"><option value="-1">${t('auto')}</option></select><span style="flex:1"></span>
-        <button class="btn-dark" onclick="makeClip('${esc(c.username)}')">✂️ ${t('clip')}</button>
+        <button class="btn-dark" onclick="makeClip('${esc(c.username)}')">${icon('clip')}${t('clip')}</button>
         ${c.donationLink ? `<button class="btn-green" onclick="donate('${esc(c.username)}','${esc(c.donationLink)}')">💸 ${t('donate')}</button>` : ''}
-        <button class="btn-dark" onclick="reportChannel('${esc(c.username)}')">⚠️ ${t('report')}</button></div>
+        <button class="btn-dark" onclick="reportChannel('${esc(c.username)}')">${icon('flag')}${t('report')}</button></div>
         <h2 style="margin:12px 0 4px">${esc(c.title)}</h2>
         <div class="row">
           <span class="muted">${c.avatar ? `<img src="${esc(c.avatar)}" style="width:34px;height:34px;border-radius:50%;vertical-align:middle;object-fit:cover"> ` : ''}<b>${esc(c.displayName)}</b> @${esc(c.username)} · <span class="tag">${esc(c.category)}</span> · <span id="fcount">${c.followers}</span> ${t('followers')} · ${c.members || 0} ${t('members')} · <span id="vcount">${c.viewers}</span> ${t('viewers')}</span>
@@ -357,7 +359,7 @@ async function dashboard() {
         <button data-tab="profil" onclick="dashTab('profil')">Profil</button>
         <button data-tab="moderasi" onclick="dashTab('moderasi')">Moderasi</button>
       </div>
-      <p><button class="btn-green" onclick="saveChannel()">Simpan Perubahan</button> <button class="btn-dark" onclick="go('#/studio')">🔴 Stream Manager</button></p>
+      <p><button class="btn-green" onclick="saveChannel()">Simpan Perubahan</button> <button class="btn-dark" onclick="go('#/studio')">Stream Manager</button></p>
       <p class="muted">${t('status')}: ${me.live ? t('live') : 'Offline'} · ${me.followers} ${t('followers')}</p>
       <label>${t('liveTitle')}</label><input id="title" value="${esc(me.title)}">
       <label>${t('category')}</label>
@@ -447,7 +449,7 @@ async function studioPage() {
   if (!me) return authPage('login');
   const [{ categories }] = await Promise.all([api('/api/categories')]);
   app.innerHTML = `<div class="studioGrid"><div class="studioPanel">
-    <h2>🔴 Stream Manager</h2>
+    <h2>Stream Manager</h2>
     <div class="metricStrip"><div><small>Status</small><b id="mStatus">Offline</b></div><div><small>Penonton</small><b>${me.viewers||0}</b></div><div><small>Pengikut</small><b>${me.followers||0}</b></div><div><small>Member</small><b>${me.members||0}</b></div><div><small>Views</small><b>${me.views||0}</b></div></div>
     <p class="muted">Profil: <b>${esc(me.displayName || me.username)}</b> @${esc(me.username)}</p>
     <label>${t('liveTitle')}</label><input id="studioTitle" value="${esc(me.title || '')}">
@@ -456,10 +458,10 @@ async function studioPage() {
     <button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">Lihat Channel Saya</button></p>
     <h3>Live langsung dari aplikasi</h3>
     <video id="camPreview" autoplay muted playsinline style="width:100%;aspect-ratio:9/16;max-height:520px;object-fit:cover;background:#000;border-radius:12px"></video>
-    <p><button class="btn-dark" onclick="openCamera()">📷 Buka Kamera</button>
-    <button class="btn-dark" onclick="flipCamera()">🔄 Balik Kamera</button>
-    <button class="btn-dark" onclick="openScreen()">🖥️ Share Layar PC</button>
-    <button class="btn-green" id="directLiveBtn" onclick="toggleDirectLive()">🔴 Mulai Live Sekarang</button></p>
+    <p><button class="btn-dark" onclick="openCamera()">Buka Kamera</button>
+    <button class="btn-dark" onclick="flipCamera()">Balik Kamera</button>
+    <button class="btn-dark" onclick="openScreen()">Share Layar PC</button>
+    <button class="btn-green" id="directLiveBtn" onclick="toggleDirectLive()">Mulai Live Sekarang</button></p>
     <p class="muted" id="directLiveStatus">Kamera HP langsung live di Liveky, tanpa PRISM/aplikasi lain. Izinkan kamera dan mikrofon saat diminta.</p>
     <h3>Cara live dari aplikasi lain (opsional)</h3>
     <ol>
@@ -506,7 +508,7 @@ async function flipCamera(){ camFacing = camFacing==='user' ? 'environment' : 'u
 async function toggleDirectLive(){
   const status=document.getElementById('directLiveStatus'), btn=document.getElementById('directLiveBtn');
   if (directLive) {
-    mediaRecorder?.stop(); liveSocket?.send(JSON.stringify({type:'stop'})); directLive=false; btn.textContent='🔴 Mulai Live Sekarang'; status.textContent='Live selesai.'; return;
+    mediaRecorder?.stop(); liveSocket?.send(JSON.stringify({type:'stop'})); directLive=false; btn.textContent='Mulai Live Sekarang'; status.textContent='Live selesai.'; return;
   }
   if (!camStream) await openCamera();
   await saveStudio();
@@ -518,9 +520,9 @@ async function toggleDirectLive(){
     mediaRecorder = new MediaRecorder(camStream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:96000});
     mediaRecorder.ondataavailable=async(e)=>{ if(e.data.size && liveSocket.readyState===1) liveSocket.send(await e.data.arrayBuffer()); };
     mediaRecorder.start(1000);
-    directLive=true; btn.textContent='⏹️ Berhenti Live'; status.textContent='🔴 LIVE sekarang di channel kamu. Jangan tutup halaman ini.'; const ms=document.getElementById('mStatus'); if(ms)ms.textContent='LIVE';
+    directLive=true; btn.textContent='Berhenti Live'; status.textContent='🔴 LIVE sekarang di channel kamu. Jangan tutup halaman ini.'; const ms=document.getElementById('mStatus'); if(ms)ms.textContent='LIVE';
   };
-  liveSocket.onclose=()=>{ if(directLive){directLive=false;btn.textContent='🔴 Mulai Live Sekarang';status.textContent='Koneksi live terputus.';} };
+  liveSocket.onclose=()=>{ if(directLive){directLive=false;btn.textContent='Mulai Live Sekarang';status.textContent='Koneksi live terputus.';} };
 }
 async function saveStudio(){
   try{ await api('/api/me/channel',{method:'PUT',body:JSON.stringify({title:document.getElementById('studioTitle').value,category:document.getElementById('studioCategory').value})}); document.getElementById('studioErr').style.color='var(--green)'; document.getElementById('studioErr').textContent=t('saved'); }
