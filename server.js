@@ -4,7 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const { WebSocketServer } = require('ws');
 const NodeMediaServer = require('node-media-server');
 
@@ -14,14 +14,24 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const CDN_BASE = (process.env.CDN_BASE_URL || '').replace(/\/$/, '');
 const PUBLIC_RTMP = process.env.PUBLIC_RTMP_URL || `rtmp://localhost:${RTMP_PORT}/live`;
 const HLS_DIR = path.join(DATA_DIR, 'hls');
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const THUMB_DIR = path.join(DATA_DIR, 'thumbs');
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const CATEGORIES = ['Just Chatting', 'IRL', 'GTA V', 'Free Fire', 'Mobile Legends', 'Musik', 'Kuliner', 'Game Lainnya'];
 
-fs.mkdirSync(HLS_DIR, { recursive: true });
+[HLS_DIR, UPLOAD_DIR, THUMB_DIR, MEDIA_DIR].forEach((d) => fs.mkdirSync(d, { recursive: true }));
 
 // ---------- database JSON entheng ----------
-let db = { users: [], follows: [], sessions: [], memberships: [] }; if (!db.memberships) db.memberships = [];
+let db = { users: [], follows: [], sessions: [], memberships: [], notifications: [], reports: [], donations: [], vods: [], clips: [], moderation: [] };
 if (fs.existsSync(DB_FILE)) { try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { /* mulai anyar */ } }
+for (const k of ['users','follows','sessions','memberships','notifications','reports','donations','vods','clips','moderation']) if (!Array.isArray(db[k])) db[k] = [];
+for (const u of db.users) { u.moderators ||= []; u.bannedWords ||= ''; u.slowMode ||= 0; u.views ||= 0; u.peakViewers ||= 0; u.totalLiveSec ||= 0; }
+if (db.users.length && !db.users.some((u) => u.isAdmin)) db.users.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))[0].isAdmin = true;
+const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || '').toLowerCase();
+const isAdmin = (u) => !!u && (!!u.isAdmin || (ADMIN_USERNAME && u.username === ADMIN_USERNAME));
+const activeMember = (channel, username) => db.memberships.some((m) => m.channel === channel && m.user === username && m.status !== 'pending' && (!m.expiresAt || m.expiresAt > Date.now()));
+const cleanUrl = (v) => /^https:\/\//.test(String(v || '')) ? String(v).slice(0, 500) : '';
 let saveTimer = null;
 function saveDb() {
   clearTimeout(saveTimer);
@@ -59,30 +69,72 @@ function sessionUser(req) {
 // ---------- status live + ffmpeg HLS passthrough ----------
 const live = new Map(); // username -> { startedAt, ffmpeg }
 function startHls(user) {
-  stopHls(user.username);
+  stopHls(user.username, false);
   const dir = path.join(HLS_DIR, user.username);
   fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
-  const ff = spawn('ffmpeg', [
-    '-hide_banner', '-loglevel', 'error',
-    '-i', `rtmp://127.0.0.1:${RTMP_PORT}/live/${user.streamKey}`,
-    '-c', 'copy',
-    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
-    '-hls_flags', 'delete_segments+independent_segments',
-    '-hls_segment_filename', path.join(dir, 'seg' + Date.now() + '-%05d.ts'),
-    path.join(dir, 'index.m3u8'),
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const qualities = [
+    { name: 'q720', h: 720, bw: 2600000, vb: '2500k' },
+    { name: 'q480', h: 480, bw: 1300000, vb: '1200k' },
+    { name: 'q360', h: 360, bw: 700000, vb: '600k' },
+  ];
+  for (const q of qualities) fs.mkdirSync(path.join(dir, q.name), { recursive: true });
+  const session = Date.now();
+  const vodId = crypto.randomBytes(8).toString('hex');
+  const recording = path.join(MEDIA_DIR, 'vod-' + vodId + '.mp4');
+  const scale = (h) => `scale=w='trunc(min(${Math.round(h * 16 / 9)},iw*${h}/ih)/2)*2':h='trunc(min(${h},ih)/2)*2':flags=bilinear,fps=30`;
+  const args = ['-hide_banner', '-loglevel', 'error', '-i', `rtmp://127.0.0.1:${RTMP_PORT}/live/${user.streamKey}`,
+    '-filter_complex', `[0:v]split=3[v720][v480][v360];[v720]${scale(720)}[o720];[v480]${scale(480)}[o480];[v360]${scale(360)}[o360]`];
+  for (const q of qualities) {
+    args.push('-map', `[o${q.h}]`, '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', q.vb, '-maxrate', q.vb, '-bufsize', q.vb,
+      '-g', '60', '-keyint_min', '60', '-sc_threshold', '0', '-c:a', 'aac', '-b:a', '96k', '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6',
+      '-hls_flags', 'delete_segments+independent_segments', '-hls_segment_filename', path.join(dir, q.name, 'seg' + session + '-%05d.ts'), path.join(dir, q.name, 'index.m3u8'));
+  }
+  args.push('-map', '0:v', '-map', '0:a?', '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', recording);
+  const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
   ff.stderr.on('data', (d) => process.stderr.write(`[ffmpeg ${user.username}] ${d}`));
-  ff.on('exit', () => { if (live.get(user.username)?.ffmpeg === ff) live.delete(user.username); });
-  live.set(user.username, { startedAt: Date.now(), ffmpeg: ff });
+  const state = { startedAt: Date.now(), ffmpeg: ff, vodId, recording, title: user.title, category: user.category };
+  ff.on('exit', () => {
+    if (live.get(user.username)?.ffmpeg === ff) live.delete(user.username);
+    try {
+      const size = fs.statSync(recording).size;
+      if (size > 100000 && !db.vods.some((v) => v.id === vodId)) {
+        db.vods.unshift({ id: vodId, channel: user.username, title: state.title, category: state.category, startedAt: state.startedAt, endedAt: Date.now(), size });
+        db.vods = db.vods.slice(0, 200); saveDb();
+      }
+    } catch {}
+  });
+  live.set(user.username, state);
+  const snap = () => execFile('ffmpeg', ['-hide_banner','-loglevel','error','-y','-i',path.join(dir,'q480','index.m3u8'),'-frames:v','1','-vf','scale=640:-2','-q:v','5',path.join(THUMB_DIR,user.username+'.jpg')], () => {});
+  state.thumbTimer = setInterval(snap, 15000); setTimeout(snap, 5000);
+  const master = '#EXTM3U\n#EXT-X-VERSION:3\n' + qualities.map((q) => `#EXT-X-STREAM-INF:BANDWIDTH=${q.bw},NAME="${q.h}p"\n${q.name}/index.m3u8`).join('\n') + '\n';
+  fs.writeFileSync(path.join(dir, 'index.m3u8'), master);
+  for (const f of db.follows.filter((x) => x.channel === user.username)) {
+    db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: f.user, channel: user.username, text: `${user.username} is live: ${user.title}`, at: Date.now(), read: false });
+  }
+  db.notifications = db.notifications.slice(0, 1000); saveDb();
 }
-function stopHls(username) {
+function stopHls(username, finalize = true) {
   const s = live.get(username);
-  if (s) { try { s.ffmpeg.kill('SIGTERM'); } catch {} live.delete(username); }
+  if (s) {
+    if (s.thumbTimer) clearInterval(s.thumbTimer);
+    if (finalize) { const u = userByName(username); if (u) { u.totalLiveSec = (u.totalLiveSec || 0) + Math.round((Date.now() - s.startedAt) / 1000); saveDb(); } }
+    try { s.ffmpeg.kill(finalize ? 'SIGINT' : 'SIGTERM'); } catch {}
+    if (finalize) setTimeout(() => {
+      try {
+        const size = fs.statSync(s.recording).size;
+        if (size > 100000 && !db.vods.some((v) => v.id === s.vodId)) {
+          db.vods.unshift({ id: s.vodId, channel: username, title: s.title, category: s.category, startedAt: s.startedAt, endedAt: Date.now(), size });
+          db.vods = db.vods.slice(0, 200); saveDb();
+        }
+      } catch {}
+      if (live.get(username) === s) live.delete(username);
+    }, 2500);
+    if (!finalize) live.delete(username);
+  }
 }
 function isLive(username) {
   if (!live.has(username)) return false;
-  try { return Date.now() - fs.statSync(path.join(HLS_DIR, username, 'index.m3u8')).mtimeMs < 12000; }
+  try { return Date.now() - fs.statSync(path.join(HLS_DIR, username, 'q720', 'index.m3u8')).mtimeMs < 12000; }
   catch { return false; }
 }
 
@@ -99,7 +151,7 @@ const nms = new NodeMediaServer({
 nms.on('prePublish', (session) => {
   const key = (session.streamPath || '').split('/').pop();
   const user = userByKey(key);
-  if (!user || !session.streamPath.startsWith('/live/')) {
+  if (!user || user.suspended || !session.streamPath.startsWith('/live/')) {
     console.log(`[rtmp] ditolak, stream key ora dikenal: ${session.streamPath}`);
     session.close();
     return;
@@ -145,6 +197,7 @@ function socialUser(provider, pid, display) {
   while (userByName(name)) name = (base.slice(0, 20) + '_' + (++i)).slice(0, 24);
   const { salt, hash } = hashPassword(crypto.randomBytes(24).toString('hex'));
   u = { username: name, salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now(), providers: { [provider]: String(pid) } };
+  if (!db.users.some((x) => x.isAdmin)) u.isAdmin = true;
   db.users.push(u); saveDb();
   return u;
 }
@@ -204,7 +257,7 @@ function send(res, code, body, type = 'application/json') {
 function readBody(req) {
   return new Promise((resolve) => {
     let b = '';
-    req.on('data', (c) => { b += c; if (b.length > 1e5) req.destroy(); });
+    req.on('data', (c) => { b += c; if (b.length > 4e6) req.destroy(); });
     req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } });
   });
 }
@@ -215,10 +268,16 @@ function publicChannel(u, me) {
     viewers: viewers(u.username),
     followers: db.follows.filter((f) => f.channel === u.username).length,
     following: me ? db.follows.some((f) => f.channel === u.username && f.user === me.username) : false,
-    members: db.memberships.filter((m) => m.channel === u.username).length,
-    isMember: me ? db.memberships.some((m) => m.channel === u.username && m.user === me.username) : false,
+    members: db.memberships.filter((m) => m.channel === u.username && m.status !== 'pending' && (!m.expiresAt || m.expiresAt > Date.now())).length,
+    isMember: me ? activeMember(u.username, me.username) : false,
+    memberPending: me ? db.memberships.some((m) => m.channel === u.username && m.user === me.username && m.status === 'pending') : false,
+    memberExpiresAt: me ? (db.memberships.find((m) => m.channel === u.username && m.user === me.username) || {}).expiresAt || null : null,
     memberPrice: u.memberPrice || 0, memberLink: u.memberLink || '', memberOnlyChat: !!u.memberOnlyChat,
     hls: `${CDN_BASE}/hls/${u.username}/index.m3u8`,
+    displayName: u.displayName || u.username, bio: u.bio || '', avatar: u.avatar || '', banner: u.banner || '',
+    socialLinks: u.socialLinks || '', donationLink: u.donationLink || '', thumbnail: isLive(u.username) ? `/thumb/${u.username}.jpg?t=${Math.floor(Date.now()/15000)}` : (u.banner || ''),
+    nextLiveAt: u.nextLiveAt || '', nextLiveTitle: u.nextLiveTitle || '', views: u.views || 0, peakViewers: u.peakViewers || 0,
+    isModerator: !!me && (me.username === u.username || (u.moderators || []).includes(me.username)), suspended: !!u.suspended,
   };
 }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
@@ -238,6 +297,7 @@ const server = http.createServer(async (req, res) => {
       if (userByName(name)) return send(res, 409, { error: 'Username is already taken.' });
       const { salt, hash } = hashPassword(String(password));
       const user = { username: name, salt, hash, streamKey: crypto.randomBytes(16).toString('hex'), title: `Live with ${name}`, category: 'Just Chatting', createdAt: Date.now() };
+      if (!db.users.some((x) => x.isAdmin)) user.isAdmin = true;
       db.users.push(user); saveDb();
       res.setHeader('Set-Cookie', `liveky=${makeSession(name)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax`);
       return send(res, 201, { ok: true, username: name });
@@ -255,13 +315,15 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/me') {
       if (!me) return send(res, 200, { user: null });
-      return send(res, 200, { user: { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP } });
+      return send(res, 200, { user: { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, totalLiveSec: me.totalLiveSec || 0, unread: db.notifications.filter((n) => n.user === me.username && !n.read).length } });
     }
     if (p === '/api/categories') return send(res, 200, { categories: CATEGORIES });
     if (p === '/api/channels') {
       const cat = url.searchParams.get('category');
-      let list = db.users.map((u) => publicChannel(u, me));
+      const q = (url.searchParams.get('q') || '').toLowerCase();
+      let list = db.users.filter((u) => !u.suspended || isAdmin(me) || (me && me.username === u.username)).map((u) => publicChannel(u, me));
       if (cat) list = list.filter((c) => c.category === cat);
+      if (q) list = list.filter((c) => [c.username, c.displayName, c.title, c.bio, c.category].join(' ').toLowerCase().includes(q));
       list.sort((a, b) => (b.live - a.live) || (b.viewers - a.viewers) || (b.followers - a.followers));
       return send(res, 200, { channels: list });
     }
@@ -277,6 +339,7 @@ const server = http.createServer(async (req, res) => {
         saveDb();
         return send(res, 200, publicChannel(target, me));
       }
+      if (req.method === 'GET' && (!me || me.username !== target.username)) { target.views = (target.views || 0) + 1; saveDb(); }
       return send(res, 200, publicChannel(target, me));
     }
     const memMatch = /^\/api\/channels\/([a-z0-9_]+)\/membership$/.exec(p);
@@ -286,26 +349,168 @@ const server = http.createServer(async (req, res) => {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
       if (me.username === target.username) return send(res, 400, { error: 'Own channel.' });
       const i = db.memberships.findIndex((m) => m.channel === target.username && m.user === me.username);
-      if (i >= 0) db.memberships.splice(i, 1); else db.memberships.push({ channel: target.username, user: me.username, since: Date.now() });
+      if (i >= 0 && db.memberships[i].status !== 'pending' && (!db.memberships[i].expiresAt || db.memberships[i].expiresAt > Date.now())) db.memberships.splice(i, 1);
+      else if (i >= 0 && db.memberships[i].status === 'pending') db.memberships.splice(i, 1);
+      else {
+        const paid = (target.memberPrice || 0) > 0;
+        const rec = { channel: target.username, user: me.username, since: Date.now(), status: paid ? 'pending' : 'active', price: target.memberPrice || 0, expiresAt: paid ? null : Date.now() + 30 * 864e5 };
+        if (i >= 0) db.memberships[i] = rec; else db.memberships.push(rec);
+        db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: target.username, channel: target.username, text: paid ? `${me.username} requested paid membership` : `${me.username} joined membership`, at: Date.now(), read: false });
+      }
       saveDb();
       return send(res, 200, publicChannel(target, me));
     }
     if (p === '/api/me/channel' && req.method === 'PUT') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
-      const { title, category, memberPrice, memberLink, memberOnlyChat } = await readBody(req);
+      const body = await readBody(req); const { title, category, memberPrice, memberLink, memberOnlyChat } = body;
       if (title != null) me.title = String(title).slice(0, 120) || me.title;
       if (category != null && CATEGORIES.includes(category)) me.category = category;
       if (memberPrice != null) me.memberPrice = +memberPrice > 0 ? Math.max(10000, Math.min(1000000, Math.round(+memberPrice))) : 0;
       if (memberLink != null) me.memberLink = /^https:\/\//.test(String(memberLink)) ? String(memberLink).slice(0, 300) : '';
       if (memberOnlyChat != null) me.memberOnlyChat = !!memberOnlyChat;
+      for (const [k, max] of [['displayName',40],['bio',500],['socialLinks',500],['nextLiveTitle',120],['bannedWords',500]]) if (body[k] != null) me[k] = String(body[k]).slice(0, max);
+      if (body.donationLink != null) me.donationLink = cleanUrl(body.donationLink);
+      if (body.nextLiveAt != null) me.nextLiveAt = String(body.nextLiveAt).slice(0, 40);
+      if (body.slowMode != null) me.slowMode = Math.max(0, Math.min(120, +body.slowMode || 0));
+      if (body.moderators != null) me.moderators = String(body.moderators).split(',').map((x) => x.trim().toLowerCase()).filter((x) => /^[a-z0-9_]{3,24}$/.test(x)).slice(0, 50);
+      for (const kind of ['avatar', 'banner']) {
+        const data = body[kind + 'Data'];
+        if (data) {
+          const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(data));
+          if (!m || m[2].length > 2500000) return send(res, 400, { error: 'Image too large or invalid.' });
+          const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+          const fn = `${me.username}-${kind}.${ext}`;
+          fs.writeFileSync(path.join(UPLOAD_DIR, fn), Buffer.from(m[2], 'base64'));
+          me[kind] = '/uploads/' + fn + '?t=' + Date.now();
+        } else if (body[kind] != null) me[kind] = cleanUrl(body[kind]);
+      }
       saveDb();
-      return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP });
+      return send(res, 200, { ...publicChannel(me, me), streamKey: me.streamKey, rtmpUrl: PUBLIC_RTMP, isAdmin: isAdmin(me), alertToken: me.alertToken || '', moderators: me.moderators || [], bannedWords: me.bannedWords || '', slowMode: me.slowMode || 0, totalLiveSec: me.totalLiveSec || 0 });
+    }
+
+    if (p === '/api/notifications' && req.method === 'GET') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      return send(res, 200, { notifications: db.notifications.filter((n) => n.user === me.username).slice(0, 100) });
+    }
+    if (p === '/api/notifications/read' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      db.notifications.forEach((n) => { if (n.user === me.username) n.read = true; }); saveDb();
+      return send(res, 200, { ok: true });
+    }
+    const actionMatch = /^\/api\/channels\/([a-z0-9_]+)\/(report|donate|clip|media)$/.exec(p);
+    if (actionMatch) {
+      const target = userByName(actionMatch[1]);
+      if (!target) return send(res, 404, { error: 'Channel not found.' });
+      if (actionMatch[2] === 'media') return send(res, 200, { vods: db.vods.filter((v) => v.channel === target.username).slice(0, 30), clips: db.clips.filter((v) => v.channel === target.username).slice(0, 30) });
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      if (actionMatch[2] === 'report') {
+        db.reports.unshift({ id: crypto.randomBytes(6).toString('hex'), channel: target.username, by: me.username, reason: String(body.reason || '').slice(0, 500), at: Date.now(), status: 'open' });
+        saveDb(); return send(res, 201, { ok: true });
+      }
+      if (actionMatch[2] === 'donate') {
+        const amount = Math.max(1000, Math.min(100000000, Math.round(+body.amount || 0)));
+        const rec = { id: crypto.randomBytes(6).toString('hex'), channel: target.username, from: me.username, amount, message: String(body.message || '').slice(0, 200), at: Date.now(), status: 'pending' };
+        db.donations.unshift(rec);
+        db.notifications.unshift({ id: crypto.randomBytes(6).toString('hex'), user: target.username, channel: target.username, text: `Donation claim Rp${amount.toLocaleString('id-ID')} from ${me.username}`, at: Date.now(), read: false });
+        saveDb(); return send(res, 201, { ok: true, donation: rec });
+      }
+      if (actionMatch[2] === 'clip') {
+        const state = live.get(target.username);
+        if (!state || !isLive(target.username)) return send(res, 400, { error: 'Channel is not live.' });
+        const duration = Math.max(10, Math.min(60, +body.duration || 30));
+        const id = crypto.randomBytes(8).toString('hex');
+        const out = path.join(MEDIA_DIR, 'clip-' + id + '.mp4');
+        await new Promise((resolve, reject) => execFile('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-sseof', '-' + duration, '-i', state.recording, '-c', 'copy', '-movflags', '+faststart', out], (e) => e ? reject(e) : resolve()));
+        const rec = { id, channel: target.username, title: String(body.title || target.title).slice(0, 120), by: me.username, duration, at: Date.now() };
+        db.clips.unshift(rec); saveDb();
+        return send(res, 201, { ok: true, clip: rec });
+      }
+    }
+    if (p === '/api/media/clip' && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      const body = await readBody(req);
+      const vod = db.vods.find((v) => v.id === body.vodId);
+      if (!vod) return send(res, 404, { error: 'VOD not found.' });
+      const startAt = Math.max(0, +body.start || 0), duration = Math.max(10, Math.min(60, +body.duration || 30));
+      const id = crypto.randomBytes(8).toString('hex');
+      const out = path.join(MEDIA_DIR, 'clip-' + id + '.mp4');
+      await new Promise((resolve, reject) => execFile('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(startAt), '-i', path.join(MEDIA_DIR, 'vod-' + vod.id + '.mp4'), '-t', String(duration), '-c', 'copy', '-movflags', '+faststart', out], (e) => e ? reject(e) : resolve()));
+      const rec = { id, channel: vod.channel, title: String(body.title || vod.title).slice(0, 120), by: me.username, duration, at: Date.now() };
+      db.clips.unshift(rec); saveDb(); return send(res, 201, { ok: true, clip: rec });
+    }
+    if (p === '/api/me/manage' && req.method === 'GET') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      if (!me.alertToken) { me.alertToken = crypto.randomBytes(16).toString('hex'); saveDb(); }
+      return send(res, 200, {
+        pendingMembers: db.memberships.filter((m) => m.channel === me.username && m.status === 'pending'),
+        members: db.memberships.filter((m) => m.channel === me.username && m.status !== 'pending'),
+        pendingDonations: db.donations.filter((d) => d.channel === me.username && d.status === 'pending'),
+        donations: db.donations.filter((d) => d.channel === me.username).slice(0, 50),
+        alertToken: me.alertToken,
+      });
+    }
+    const manageMatch = /^\/api\/me\/(memberships|donations)\/([a-z0-9_]+)\/(approve|reject)$/.exec(p);
+    if (manageMatch && req.method === 'POST') {
+      if (!me) return send(res, 401, { error: 'Please log in first.' });
+      if (manageMatch[1] === 'memberships') {
+        const i = db.memberships.findIndex((m) => m.channel === me.username && m.user === manageMatch[2] && m.status === 'pending');
+        if (i < 0) return send(res, 404, { error: 'Not found.' });
+        if (manageMatch[3] === 'approve') { db.memberships[i].status = 'active'; db.memberships[i].expiresAt = Date.now() + 30 * 864e5; }
+        else db.memberships.splice(i, 1);
+      } else {
+        const d = db.donations.find((x) => x.channel === me.username && x.id === manageMatch[2] && x.status === 'pending');
+        if (!d) return send(res, 404, { error: 'Not found.' });
+        d.status = manageMatch[3] === 'approve' ? 'approved' : 'rejected';
+        if (d.status === 'approved') broadcast(me.username, { type: 'donation', from: d.from, amount: d.amount, message: d.message });
+      }
+      saveDb(); return send(res, 200, { ok: true });
+    }
+    const alertMatch = /^\/api\/alerts\/([a-z0-9_]+)$/.exec(p);
+    if (alertMatch && req.method === 'POST') {
+      const target = userByName(alertMatch[1]);
+      const body = await readBody(req);
+      const token = req.headers['x-alert-token'] || body.token || url.searchParams.get('token');
+      if (!target || !target.alertToken || token !== target.alertToken) return send(res, 401, { error: 'Invalid alert token.' });
+      const rec = { id: crypto.randomBytes(6).toString('hex'), channel: target.username, from: String(body.from || body.name || 'Anonymous').slice(0, 40), amount: Math.max(0, Math.round(+body.amount || 0)), message: String(body.message || '').slice(0, 200), at: Date.now(), status: 'approved' };
+      db.donations.unshift(rec); saveDb();
+      broadcast(target.username, { type: 'donation', from: rec.from, amount: rec.amount, message: rec.message });
+      return send(res, 201, { ok: true });
+    }
+    if (p === '/api/admin' && req.method === 'GET') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      return send(res, 200, { stats: { users: db.users.length, live: db.users.filter((u) => isLive(u.username)).length, reports: db.reports.filter((r) => r.status === 'open').length, members: db.memberships.length, donations: db.donations.length },
+        users: db.users.map((u) => ({ ...publicChannel(u, me), createdAt: u.createdAt, isAdmin: isAdmin(u) })), reports: db.reports.slice(0, 100) });
+    }
+    const adminMatch = /^\/api\/admin\/(users|reports)\/([a-z0-9_]+)\/(suspend|resolve)$/.exec(p);
+    if (adminMatch && req.method === 'POST') {
+      if (!isAdmin(me)) return send(res, 403, { error: 'Admin only.' });
+      if (adminMatch[1] === 'users') { const u = userByName(adminMatch[2]); if (!u) return send(res, 404, { error: 'Not found.' }); u.suspended = !u.suspended; if (u.suspended) stopHls(u.username); }
+      else { const r = db.reports.find((x) => x.id === adminMatch[2]); if (!r) return send(res, 404, { error: 'Not found.' }); r.status = 'resolved'; }
+      saveDb(); return send(res, 200, { ok: true });
     }
     if (p === '/api/me/streamkey/regenerate' && req.method === 'POST') {
       if (!me) return send(res, 401, { error: 'Please log in first.' });
       me.streamKey = crypto.randomBytes(16).toString('hex');
       saveDb(); stopHls(me.username);
       return send(res, 200, { streamKey: me.streamKey });
+    }
+
+    if (p.startsWith('/uploads/') || p.startsWith('/thumb/') || p.startsWith('/media/')) {
+      const base = p.startsWith('/uploads/') ? UPLOAD_DIR : p.startsWith('/thumb/') ? THUMB_DIR : MEDIA_DIR;
+      const name = path.basename(p);
+      const file = path.join(base, name);
+      if (!fs.existsSync(file)) return send(res, 404, { error: 'Not found.' });
+      const size = fs.statSync(file).size;
+      const type = name.endsWith('.mp4') ? 'video/mp4' : (MIME[path.extname(name)] || 'application/octet-stream');
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      if (range && name.endsWith('.mp4')) {
+        const start = +range[1], end = range[2] ? Math.min(+range[2], size - 1) : size - 1;
+        res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+        return fs.createReadStream(file, { start, end }).pipe(res);
+      }
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': p.startsWith('/thumb/') ? 'no-store' : 'public, max-age=86400' });
+      return fs.createReadStream(file).pipe(res);
     }
     if (p.startsWith('/hls/')) {
       const file = path.join(HLS_DIR, p.slice(5));
@@ -333,6 +538,7 @@ wss.on('connection', (ws, req) => {
   if (!userByName(channel)) return ws.close();
   const me = sessionUser(req);
   roomOf(channel).add(ws);
+  const owner0 = userByName(channel); if (owner0) { owner0.peakViewers = Math.max(owner0.peakViewers || 0, viewers(channel)); }
   ws.send(JSON.stringify({ type: 'history', messages: history.get(channel) || [], viewers: viewers(channel), live: isLive(channel) }));
   broadcast(channel, { type: 'viewers', viewers: viewers(channel) });
   ws.on('message', (raw) => {
@@ -340,10 +546,32 @@ wss.on('connection', (ws, req) => {
     if (m.type !== 'chat' && m.type !== 'sticker') return;
     if (!me) return ws.send(JSON.stringify({ type: 'error', error: 'Log in to chat.' }));
     const owner = userByName(channel);
-    const isMember = db.memberships.some((x) => x.channel === channel && x.user === me.username) || me.username === channel;
+    const isMember = activeMember(channel, me.username) || me.username === channel;
+    const isMod = me.username === channel || (owner.moderators || []).includes(me.username) || isAdmin(me);
+    const rawText = String(m.text || '').trim();
+    if (rawText.startsWith('/') && isMod) {
+      const [cmd, arg, arg2] = rawText.slice(1).split(/\s+/);
+      const targetName = String(arg || '').toLowerCase();
+      if (cmd === 'ban' && targetName) db.moderation.push({ channel, user: targetName, type: 'ban', until: null });
+      else if (cmd === 'unban' && targetName) db.moderation = db.moderation.filter((x) => !(x.channel === channel && x.user === targetName && x.type === 'ban'));
+      else if (cmd === 'timeout' && targetName) db.moderation.push({ channel, user: targetName, type: 'timeout', until: Date.now() + Math.max(1, +arg2 || 10) * 60000 });
+      else if (cmd === 'slow') owner.slowMode = Math.max(0, Math.min(120, +arg || 0));
+      else if (cmd === 'mod' && targetName && !owner.moderators.includes(targetName)) owner.moderators.push(targetName);
+      else if (cmd === 'unmod' && targetName) owner.moderators = owner.moderators.filter((x) => x !== targetName);
+      else if (cmd === 'clear') { history.set(channel, []); broadcast(channel, { type: 'history', messages: [], viewers: viewers(channel), live: isLive(channel) }); }
+      else return ws.send(JSON.stringify({ type: 'error', error: 'Unknown command.' }));
+      saveDb();
+      return broadcast(channel, { type: 'chat', from: 'system', text: `${me.username}: /${cmd} ${targetName || arg || ''}`.trim(), at: Date.now() });
+    }
+    if (me.suspended) return ws.send(JSON.stringify({ type: 'error', error: 'Account suspended.' }));
+    if (!isMod && db.moderation.some((x) => x.channel === channel && x.user === me.username && (x.type === 'ban' || (x.type === 'timeout' && x.until > Date.now())))) return ws.send(JSON.stringify({ type: 'error', error: 'You are muted in this chat.' }));
+    if (!isMod && owner.slowMode && ws.lastChatAt && Date.now() - ws.lastChatAt < owner.slowMode * 1000) return ws.send(JSON.stringify({ type: 'error', error: 'Slow mode is on.' }));
+    const banned = String(owner.bannedWords || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (!isMod && banned.some((w) => rawText.toLowerCase().includes(w))) return ws.send(JSON.stringify({ type: 'error', error: 'Message blocked by chat filter.' }));
     if (owner && owner.memberOnlyChat && !isMember) return ws.send(JSON.stringify({ type: 'error', error: 'member-only' }));
     const text = m.type === 'sticker' ? String(m.text || '').trim().slice(0, 8) : String(m.text || '').trim().slice(0, 300);
     if (!text) return;
+    ws.lastChatAt = Date.now();
     const msg = { from: me.username, text, at: Date.now(), sticker: m.type === 'sticker', member: isMember };
     if (!history.has(channel)) history.set(channel, []);
     history.get(channel).push(msg);

@@ -1,8 +1,8 @@
 const app = document.getElementById('app');
 let lang = localStorage.getItem('liveky-lang') || 'id';
 const T = {
-  id:{all:'Semua',liveNow:'sedang live',viewers:'penonton',followers:'pengikut',noChannel:'Belum ada channel. Daftar dulu, buat channel kamu sendiri.',register:'Daftar akun',login:'Masuk',regSub:'Satu akun = satu channel + stream key sendiri.',loginSub:'Masuk untuk menonton, chat, follow, atau live.',password:'Password',registerBtn:'Daftar',haveAccount:'Sudah punya akun?',noAccount:'Belum punya akun?',channelNotFound:'Channel tidak ditemukan.',following:'Mengikuti \u2713',follow:'Follow',live:'\uD83D\uDD34 Sedang live',offline:'Channel sedang offline.',chatPlaceholder:'Tulis pesan\u2026',chatLogin:'Login dulu untuk chat',send:'Kirim',status:'Status',liveTitle:'Judul live',category:'Kategori',save:'Simpan',saved:'Tersimpan \u2713',howLive:'Cara live dari HP (PRISM)',prismSub:'Di PRISM pilih Custom RTMP, isi:',server:'Server',keySecret:'Stream key bersifat rahasia, jangan dibagikan. Jika bocor, buat ulang:',regen:'Buat ulang stream key',viewChannel:'Lihat channel saya',regenConfirm:'Stream key lama langsung tidak bisa dipakai. Lanjut?',failed:'Gagal',logout:'Keluar',orLogin:'atau masuk dengan',socialOff:'Login ini belum diaktifkan pemilik. Pakai username dan password dulu.',socialFailed:'Login sosial gagal, coba lagi.',joinMember:'Gabung Member',member:'Member \u2713',members:'member',memberPrice:'Harga membership per bulan (Rp10.000–Rp1.000.000, 0 = gratis)',memberLink:'Link pembayaran membership (Saweria/Trakteer/QRIS)',memberOnly:'Chat khusus member',payMember:'Bayar membership',memberOnlyMsg:'Chat khusus member. Gabung member dulu ya.'},
-  en:{all:'All',liveNow:'live now',viewers:'viewers',followers:'followers',noChannel:'No channels yet. Register and create your own channel.',register:'Create account',login:'Log in',regSub:'One account = one channel + your own stream key.',loginSub:'Log in to watch, chat, follow, or go live.',password:'Password',registerBtn:'Register',haveAccount:'Already have an account?',noAccount:'No account yet?',channelNotFound:'Channel not found.',following:'Following \u2713',follow:'Follow',live:'\uD83D\uDD34 Live now',offline:'Channel is offline.',chatPlaceholder:'Write a message\u2026',chatLogin:'Log in to chat',send:'Send',status:'Status',liveTitle:'Stream title',category:'Category',save:'Save',saved:'Saved \u2713',howLive:'How to go live from your phone (PRISM)',prismSub:'In PRISM choose Custom RTMP and enter:',server:'Server',keySecret:'Your stream key is secret, do not share it. If it leaks, regenerate it:',regen:'Regenerate stream key',viewChannel:'View my channel',regenConfirm:'The old stream key will stop working immediately. Continue?',failed:'Failed',logout:'Log out',orLogin:'or continue with',socialOff:'This login is not activated yet. Use username and password for now.',socialFailed:'Social login failed, please try again.',joinMember:'Join Membership',member:'Member \u2713',members:'members',memberPrice:'Membership price per month (Rp10,000–Rp1,000,000, 0 = free)',memberLink:'Membership payment link (Saweria/Trakteer/QRIS)',memberOnly:'Members-only chat',payMember:'Pay membership',memberOnlyMsg:'Members-only chat. Join membership first.'}
+  id:{all:'Semua',liveNow:'sedang live',viewers:'penonton',followers:'pengikut',noChannel:'Belum ada channel. Daftar dulu, buat channel kamu sendiri.',register:'Daftar akun',login:'Masuk',regSub:'Satu akun = satu channel + stream key sendiri.',loginSub:'Masuk untuk menonton, chat, follow, atau live.',password:'Password',registerBtn:'Daftar',haveAccount:'Sudah punya akun?',noAccount:'Belum punya akun?',channelNotFound:'Channel tidak ditemukan.',following:'Mengikuti \u2713',follow:'Follow',live:'\uD83D\uDD34 Sedang live',offline:'Channel sedang offline.',chatPlaceholder:'Tulis pesan\u2026',chatLogin:'Login dulu untuk chat',send:'Kirim',status:'Status',liveTitle:'Judul live',category:'Kategori',save:'Simpan',saved:'Tersimpan \u2713',howLive:'Cara live dari HP (PRISM)',prismSub:'Di PRISM pilih Custom RTMP, isi:',server:'Server',keySecret:'Stream key bersifat rahasia, jangan dibagikan. Jika bocor, buat ulang:',regen:'Buat ulang stream key',viewChannel:'Lihat channel saya',regenConfirm:'Stream key lama langsung tidak bisa dipakai. Lanjut?',failed:'Gagal',logout:'Keluar',orLogin:'atau masuk dengan',socialOff:'Login ini belum diaktifkan pemilik. Pakai username dan password dulu.',socialFailed:'Login sosial gagal, coba lagi.',joinMember:'Gabung Member',member:'Member \u2713',members:'member',memberPrice:'Harga membership per bulan (Rp10.000–Rp1.000.000, 0 = gratis)',memberLink:'Link pembayaran membership (Saweria/Trakteer/QRIS)',memberOnly:'Chat khusus member',payMember:'Bayar membership',memberOnlyMsg:'Chat khusus member. Gabung member dulu ya.',search:'Cari streamer, judul, kategori...',notifications:'Notifikasi',rules:'Aturan',admin:'Admin',donate:'Donasi',report:'Laporkan',clip:'Buat Klip',vod:'Rekaman / VOD',clips:'Klip',quality:'Kualitas',auto:'Otomatis',profile:'Profil streamer',displayName:'Nama tampilan',bio:'Bio',avatar:'Foto profil',banner:'Banner',socialLinks:'Link sosial media',donationLink:'Link donasi (Saweria/Trakteer/QRIS)',schedule:'Jadwal live berikutnya',scheduleTitle:'Judul jadwal live',moderation:'Moderasi chat',moderators:'Moderator (username, pisahkan koma)',bannedWords:'Kata terlarang (pisahkan koma)',slowMode:'Slow mode chat (detik)',pending:'Menunggu persetujuan',approve:'Setujui',reject:'Tolak',memberUntil:'Member sampai',donationAlert:'Alert donasi',stats:'Statistik',views:'tayangan',peak:'puncak penonton'},
+  en:{all:'All',liveNow:'live now',viewers:'viewers',followers:'followers',noChannel:'No channels yet. Register and create your own channel.',register:'Create account',login:'Log in',regSub:'One account = one channel + your own stream key.',loginSub:'Log in to watch, chat, follow, or go live.',password:'Password',registerBtn:'Register',haveAccount:'Already have an account?',noAccount:'No account yet?',channelNotFound:'Channel not found.',following:'Following \u2713',follow:'Follow',live:'\uD83D\uDD34 Live now',offline:'Channel is offline.',chatPlaceholder:'Write a message\u2026',chatLogin:'Log in to chat',send:'Send',status:'Status',liveTitle:'Stream title',category:'Category',save:'Save',saved:'Saved \u2713',howLive:'How to go live from your phone (PRISM)',prismSub:'In PRISM choose Custom RTMP and enter:',server:'Server',keySecret:'Your stream key is secret, do not share it. If it leaks, regenerate it:',regen:'Regenerate stream key',viewChannel:'View my channel',regenConfirm:'The old stream key will stop working immediately. Continue?',failed:'Failed',logout:'Log out',orLogin:'or continue with',socialOff:'This login is not activated yet. Use username and password for now.',socialFailed:'Social login failed, please try again.',joinMember:'Join Membership',member:'Member \u2713',members:'members',memberPrice:'Membership price per month (Rp10,000–Rp1,000,000, 0 = free)',memberLink:'Membership payment link (Saweria/Trakteer/QRIS)',memberOnly:'Members-only chat',payMember:'Pay membership',memberOnlyMsg:'Members-only chat. Join membership first.',search:'Search streamer, title, category...',notifications:'Notifications',rules:'Rules',admin:'Admin',donate:'Donate',report:'Report',clip:'Create Clip',vod:'Recordings / VOD',clips:'Clips',quality:'Quality',auto:'Auto',profile:'Streamer profile',displayName:'Display name',bio:'Bio',avatar:'Profile photo',banner:'Banner',socialLinks:'Social media links',donationLink:'Donation link (Saweria/Trakteer/QRIS)',schedule:'Next live schedule',scheduleTitle:'Scheduled live title',moderation:'Chat moderation',moderators:'Moderators (usernames, comma separated)',bannedWords:'Banned words (comma separated)',slowMode:'Chat slow mode (seconds)',pending:'Pending approval',approve:'Approve',reject:'Reject',memberUntil:'Member until',donationAlert:'Donation alert',stats:'Statistics',views:'views',peak:'peak viewers'}
 };
 const t=(k)=>T[lang][k]||k;
 function setLang(v){lang=v;localStorage.setItem('liveky-lang',v);document.documentElement.lang=v;applyLang();route();}
@@ -23,15 +23,19 @@ async function loadMe() {
   document.getElementById('btnAuth').classList.toggle('hidden', !!me);
   document.getElementById('btnOut').classList.toggle('hidden', !me);
   document.getElementById('btnDash').classList.toggle('hidden', !me);
+  document.getElementById('btnNotif').classList.toggle('hidden', !me);
+  document.getElementById('btnAdmin').classList.toggle('hidden', !(me && me.isAdmin));
+  document.getElementById('btnNotif').textContent = '🔔' + (me && me.unread ? ' ' + me.unread : '');
 }
 async function logout() { await api('/api/logout', { method: 'POST' }); await loadMe(); go('#/'); route(); }
 
-async function home(cat = '') {
+async function home(cat = '', q = '') {
   const [{ channels }, { categories }] = await Promise.all([
-    api('/api/channels' + (cat ? '?category=' + encodeURIComponent(cat) : '')),
+    api('/api/channels?' + new URLSearchParams({ ...(cat ? {category: cat} : {}), ...(q ? {q} : {}) })),
     api('/api/categories'),
   ]);
   app.innerHTML = `
+    <form onsubmit="event.preventDefault();home('${esc(cat)}',document.getElementById('searchBox').value)" style="margin-bottom:12px"><input id="searchBox" placeholder="${t('search')}" value="${esc(q)}"></form>
     <div class="cats">
       <button class="${!cat ? 'on' : ''}" onclick="home('')">${t('all')}</button>
       ${categories.map((c) => `<button class="${cat === c ? 'on' : ''}" onclick="home('${esc(c)}')">${esc(c)}</button>`).join('')}
@@ -40,13 +44,13 @@ async function home(cat = '') {
     <div class="grid">
       ${channels.map((c) => `
         <div class="card" onclick="go('#/channel/${esc(c.username)}')">
-          <div class="thumb">${esc(c.username[0].toUpperCase())}
+          <div class="thumb">${c.thumbnail ? `<img src="${esc(c.thumbnail)}" style="width:100%;height:100%;object-fit:cover">` : esc(c.username[0].toUpperCase())}
             ${c.live ? '<span class="badge">LIVE</span>' : ''}
             ${c.live ? `<span class="viewers">👁 ${c.viewers} ${t('viewers')}</span>` : ''}
           </div>
           <div class="body">
             <h3>${esc(c.title)}</h3>
-            <div class="muted">@${esc(c.username)} · ${c.followers} ${t('followers')}</div>
+            <div class="muted">${c.avatar ? `<img src="${esc(c.avatar)}" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;object-fit:cover"> ` : ''}@${esc(c.username)} · ${c.followers} ${t('followers')}</div>
             <div class="tag">${esc(c.category)}</div>
           </div>
         </div>`).join('') || '<p class="muted">'+t('noChannel')+'</p>'}
@@ -88,15 +92,25 @@ async function channelPage(name) {
   app.innerHTML = `
     <div class="watch">
       <div>
-        <video id="player" controls autoplay muted playsinline></video>
+        ${c.banner ? `<img src="${esc(c.banner)}" style="width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:10px">` : ''}
+        <div style="position:relative"><video id="player" controls autoplay muted playsinline></video><div id="alertBox" class="hidden" style="position:absolute;inset:auto 12px 12px 12px;background:#000d;border:2px solid var(--green);border-radius:12px;padding:14px;text-align:center;font-weight:800"></div></div>
+        <div class="row" style="margin-top:8px"><span class="muted">${t('quality')}</span><select id="qualitySel" style="width:auto" onchange="setQuality(this.value)"><option value="-1">${t('auto')}</option></select><span style="flex:1"></span>
+        <button class="btn-dark" onclick="makeClip('${esc(c.username)}')">✂️ ${t('clip')}</button>
+        ${c.donationLink ? `<button class="btn-green" onclick="donate('${esc(c.username)}','${esc(c.donationLink)}')">💸 ${t('donate')}</button>` : ''}
+        <button class="btn-dark" onclick="reportChannel('${esc(c.username)}')">⚠️ ${t('report')}</button></div>
         <h2 style="margin:12px 0 4px">${esc(c.title)}</h2>
         <div class="row">
-          <span class="muted">@${esc(c.username)} · <span class="tag">${esc(c.category)}</span> · <span id="fcount">${c.followers}</span> ${t('followers')} · ${c.members || 0} ${t('members')} · <span id="vcount">${c.viewers}</span> ${t('viewers')}</span>
+          <span class="muted">${c.avatar ? `<img src="${esc(c.avatar)}" style="width:34px;height:34px;border-radius:50%;vertical-align:middle;object-fit:cover"> ` : ''}<b>${esc(c.displayName)}</b> @${esc(c.username)} · <span class="tag">${esc(c.category)}</span> · <span id="fcount">${c.followers}</span> ${t('followers')} · ${c.members || 0} ${t('members')} · <span id="vcount">${c.viewers}</span> ${t('viewers')}</span>
           <span style="flex:1"></span>
           <button class="btn-green" id="followBtn" onclick="toggleFollow('${esc(c.username)}')">${c.following ? t('following') : t('follow')}</button>
-          <button class="btn-dark" id="memberBtn" onclick="toggleMember('${esc(c.username)}', ${c.memberPrice || 0}, '${esc(c.memberLink || '')}')">${c.isMember ? t('member') : t('joinMember')}${c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : ''}</button>
+          <button class="btn-dark" id="memberBtn" onclick="toggleMember('${esc(c.username)}', ${c.memberPrice || 0}, '${esc(c.memberLink || '')}')">${c.isMember ? t('member') : c.memberPending ? t('pending') : t('joinMember')}${c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : ''}</button>
         </div>
         <p class="muted" id="liveState">${c.live ? t('live') : t('offline')}</p>
+        ${c.bio ? `<p>${esc(c.bio)}</p>` : ''}
+        ${c.socialLinks ? `<p class="muted">${esc(c.socialLinks)}</p>` : ''}
+        ${c.nextLiveAt ? `<p class="muted">🗓️ ${esc(c.nextLiveTitle || 'Live')} · ${new Date(c.nextLiveAt).toLocaleString()}</p>` : ''}
+        ${c.memberExpiresAt && c.isMember ? `<p class="muted">⭐ ${t('memberUntil')} ${new Date(c.memberExpiresAt).toLocaleDateString()}</p>` : ''}
+        <div id="mediaBox"></div>
       </div>
       <div class="chat">
         <div style="padding:11px;border-bottom:1px solid var(--line);font-weight:800">Chat</div>
@@ -117,7 +131,7 @@ async function channelPage(name) {
       const HlsP2P = window.p2pml && p2pml.hlsjs && p2pml.hlsjs.HlsJsP2PEngine ? p2pml.hlsjs.HlsJsP2PEngine.injectMixin(Hls) : Hls;
       hls = new HlsP2P({ liveSyncDurationCount: 3 });
       hls.loadSource(c.hls); hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+      hls.on(Hls.Events.MANIFEST_PARSED, () => { video.play().catch(() => {}); const sel=document.getElementById('qualitySel'); if(sel){sel.innerHTML=`<option value="-1">${t('auto')}</option>`+hls.levels.map((l,i)=>`<option value="${i}">${l.height || l.name || (i+1)}p</option>`).join('');} window.livekyHls=hls; });
     } else { video.src = c.hls; video.play().catch(() => {}); }
   };
   if (c.live) tryPlay();
@@ -127,6 +141,7 @@ async function channelPage(name) {
     document.getElementById('liveState').textContent = fresh.live ? t('live') : t('offline');
     if (fresh.live && !video.src) tryPlay();
   }, 8000);
+  loadMedia(name);
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?channel=${encodeURIComponent(name)}`);
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
@@ -134,12 +149,13 @@ async function channelPage(name) {
     if (!box) return;
     if (m.type === 'history') { box.innerHTML = m.messages.map(chatLine).join(''); box.scrollTop = box.scrollHeight; }
     if (m.type === 'chat') { box.insertAdjacentHTML('beforeend', chatLine(m)); box.scrollTop = box.scrollHeight; }
-    if (m.type === 'error' && m.error === 'member-only') alert(t('memberOnlyMsg'));
+    if (m.type === 'error') alert(m.error === 'member-only' ? t('memberOnlyMsg') : m.error);
+    if (m.type === 'donation') { const a=document.getElementById('alertBox'); a.textContent=`💸 ${m.from} ${t('donate')} Rp${Number(m.amount||0).toLocaleString('id-ID')} ${m.message||''}`; a.classList.remove('hidden'); setTimeout(()=>a.classList.add('hidden'),8000); box.insertAdjacentHTML('beforeend',`<div><span class="from">💸 ${esc(m.from)}:</span> Rp${Number(m.amount||0).toLocaleString('id-ID')} ${esc(m.message||'')}</div>`); }
     if (m.type === 'viewers') document.getElementById('vcount').textContent = m.viewers;
     if (m.type === 'live') document.getElementById('liveState').textContent = m.live ? t('live') : t('offline');
   };
 }
-const chatLine = (m) => m.sticker ? `<div><span class="from">${m.member ? '⭐' : ''}${esc(m.from)}:</span> <span style="font-size:44px">${esc(m.text)}</span></div>` : `<div><span class="from">${m.member ? '⭐' : ''}${esc(m.from)}:</span> ${esc(m.text)}</div>`;
+const chatLine = (m) => m.from === 'system' ? `<div class="muted">${esc(m.text)}</div>` : m.sticker ? `<div><span class="from">${m.member ? '⭐' : ''}${esc(m.from)}:</span> <span style="font-size:44px">${esc(m.text)}</span></div>` : `<div><span class="from">${m.member ? '⭐' : ''}${esc(m.from)}:</span> ${esc(m.text)}</div>`;
 function sendChat(e) {
   e.preventDefault();
   const i = document.getElementById('chatInput');
@@ -159,6 +175,67 @@ function pickItem(kind, e) {
   if (kind === 'sticker') { if (ws) ws.send(JSON.stringify({ type: 'sticker', text: e })); }
   else { const i = document.getElementById('chatInput'); i.value += e; i.focus(); }
 }
+
+function setQuality(v) { if (window.livekyHls) window.livekyHls.currentLevel = +v; }
+async function loadMedia(name) {
+  const box = document.getElementById('mediaBox'); if (!box) return;
+  const d = await api('/api/channels/' + name + '/media').catch(() => ({vods:[],clips:[]}));
+  box.innerHTML = (d.vods.length ? `<h3>${t('vod')}</h3>` + d.vods.map((v)=>`<div class="card" style="margin-bottom:10px"><video controls preload="metadata" src="/media/vod-${esc(v.id)}.mp4"></video><div class="body"><h3>${esc(v.title)}</h3><div class="muted">${new Date(v.startedAt).toLocaleString()}</div><button class="btn-dark" onclick="clipVod('${esc(v.id)}')">${t('clip')}</button></div></div>`).join('') : '')
+    + (d.clips.length ? `<h3>${t('clips')}</h3>` + d.clips.map((v)=>`<div class="card" style="margin-bottom:10px"><video controls preload="metadata" src="/media/clip-${esc(v.id)}.mp4"></video><div class="body"><h3>${esc(v.title)}</h3><div class="muted">@${esc(v.by)} · ${new Date(v.at).toLocaleString()}</div></div></div>`).join('') : '');
+}
+async function makeClip(name) {
+  if (!me) return go('#/login');
+  const title = prompt(t('clip') + ' (30s)', ''); if (title === null) return;
+  try { await api(`/api/channels/${name}/clip`, {method:'POST', body:JSON.stringify({title, duration:30})}); alert(t('saved')); loadMedia(name); }
+  catch(e){ alert(e.message); }
+}
+async function clipVod(id) {
+  if (!me) return go('#/login');
+  const start = prompt('Start second / Detik mulai', '0'); if (start === null) return;
+  const title = prompt(t('clip'), ''); if (title === null) return;
+  try { await api('/api/media/clip', {method:'POST', body:JSON.stringify({vodId:id,start:+start,duration:30,title})}); alert(t('saved')); route(); }
+  catch(e){ alert(e.message); }
+}
+async function donate(name, link) {
+  if (!me) return go('#/login');
+  window.open(link, '_blank');
+  const amount = prompt(t('donate') + ' Rp', '10000'); if (!amount) return;
+  const message = prompt('Message / Pesan', '') || '';
+  try { await api(`/api/channels/${name}/donate`, {method:'POST', body:JSON.stringify({amount:+amount,message})}); alert(t('pending')); }
+  catch(e){ alert(e.message); }
+}
+async function reportChannel(name) {
+  if (!me) return go('#/login');
+  const reason = prompt(t('report'), ''); if (!reason) return;
+  try { await api(`/api/channels/${name}/report`, {method:'POST', body:JSON.stringify({reason})}); alert(t('saved')); }
+  catch(e){ alert(e.message); }
+}
+async function notificationsPage() {
+  if (!me) return go('#/login');
+  const {notifications} = await api('/api/notifications');
+  app.innerHTML = `<div class="panel" style="max-width:700px"><h2>🔔 ${t('notifications')}</h2>
+    <button class="btn-dark" onclick="enableBrowserNotif()">Browser notification</button>
+    ${notifications.map((n)=>`<p style="${n.read?'opacity:.65':'font-weight:700'}"><a href="#/channel/${esc(n.channel)}" style="color:var(--green)">${esc(n.text)}</a><br><span class="muted">${new Date(n.at).toLocaleString()}</span></p>`).join('') || '<p class="muted">-</p>'}</div>`;
+  await api('/api/notifications/read', {method:'POST'}); me.unread = 0; loadMe();
+}
+async function enableBrowserNotif() { if ('Notification' in window) await Notification.requestPermission(); }
+function rulesPage() {
+  app.innerHTML = `<div class="panel" style="max-width:760px"><h2>${t('rules')} Liveky.streaming</h2>
+  <h3>Terms / Syarat</h3><p>Pengguna bertanggung jawab atas siaran, chat, membership, dan donasi channel masing-masing. Dilarang konten ilegal, penipuan, pelecehan, spam, dan membagikan data pribadi orang lain. Platform dapat menangguhkan channel yang melanggar.</p>
+  <h3>Privacy / Privasi</h3><p>Data akun, follow, membership, notifikasi, laporan, dan donasi disimpan untuk menjalankan layanan. Password disimpan dalam bentuk hash. Login sosial hanya menerima identitas dasar dari penyedia.</p>
+  <h3>Copyright / Hak cipta</h3><p>Streamer hanya boleh menyiarkan konten yang dimiliki atau berizin. Pemilik hak dapat melaporkan channel melalui tombol Laporkan; konten/channel pelanggar dapat ditangguhkan.</p>
+  <h3>Membership & Donation</h3><p>Harga membership diatur streamer Rp10.000–Rp1.000.000/bulan. Pembayaran melalui link streamer dan diverifikasi manual oleh streamer sebelum aktif 30 hari.</p></div>`;
+}
+async function adminPage() {
+  const d = await api('/api/admin').catch((e)=>{app.innerHTML='<p>'+esc(e.message)+'</p>';return null;});
+  if (!d) return;
+  app.innerHTML = `<div style="max-width:900px;margin:auto"><h2>${t('admin')}</h2>
+  <p>${d.stats.users} users · ${d.stats.live} live · ${d.stats.reports} reports · ${d.stats.members} memberships · ${d.stats.donations} donations</p>
+  <h3>Users</h3>${d.users.map((u)=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>@${esc(u.username)} ${u.live?'🔴':''} ${u.suspended?'⛔':''} · ${u.followers} ${t('followers')} · ${u.views} ${t('views')}</span><span style="flex:1"></span><button class="btn-dark" onclick="adminSuspend('${esc(u.username)}')">${u.suspended?'Unsuspend':'Suspend'}</button></div>`).join('')}
+  <h3>Reports</h3>${d.reports.map((r)=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><span>@${esc(r.channel)} by @${esc(r.by)}: ${esc(r.reason)} (${esc(r.status)})</span><span style="flex:1"></span>${r.status==='open'?`<button class="btn-dark" onclick="adminResolve('${esc(r.id)}')">Resolve</button>`:''}</div>`).join('') || '<p class="muted">-</p>'}</div>`;
+}
+async function adminSuspend(name){ await api(`/api/admin/users/${name}/suspend`,{method:'POST'}); adminPage(); }
+async function adminResolve(id){ await api(`/api/admin/reports/${id}/resolve`,{method:'POST'}); adminPage(); }
 async function toggleMember(name, price, link) {
   if (!me) return go('#/login');
   const btn = document.getElementById('memberBtn');
@@ -166,7 +243,7 @@ async function toggleMember(name, price, link) {
   if (joining && price > 0 && link) window.open(link, '_blank');
   try {
     const c = await api(`/api/channels/${name}/membership`, { method: 'POST' });
-    btn.textContent = c.isMember ? t('member') : t('joinMember') + (c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : '');
+    btn.textContent = c.isMember ? t('member') : c.memberPending ? t('pending') : t('joinMember') + (c.memberPrice ? ' Rp' + Number(c.memberPrice).toLocaleString('id-ID') : '');
   } catch (e) { alert(e.message); }
 }
 async function toggleFollow(name) {
@@ -178,9 +255,11 @@ async function toggleFollow(name) {
   } catch (e) { alert(e.message); }
 }
 
+let avatarData = '', bannerData = '';
+function readImage(input, kind) { const f=input.files[0]; if(!f)return; const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const max=kind==='avatar'?512:1280; const sc=Math.min(1,max/img.width); c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height); const d=c.toDataURL('image/jpeg',.82); if(kind==='avatar')avatarData=d;else bannerData=d;}; img.src=URL.createObjectURL(f); }
 async function dashboard() {
   if (!me) return go('#/login');
-  const { categories } = await api('/api/categories');
+  const [{ categories }, manage] = await Promise.all([api('/api/categories'), api('/api/me/manage').catch(()=>({pendingMembers:[],pendingDonations:[],members:[],donations:[]}))]);
   app.innerHTML = `
     <div class="panel">
       <h2>Dashboard @${esc(me.username)}</h2>
@@ -188,6 +267,20 @@ async function dashboard() {
       <label>${t('liveTitle')}</label><input id="title" value="${esc(me.title)}">
       <label>${t('category')}</label>
       <select id="category">${categories.map((c) => `<option ${c === me.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <h3>${t('profile')}</h3>
+      <label>${t('displayName')}</label><input id="displayName" value="${esc(me.displayName || '')}">
+      <label>${t('bio')}</label><textarea id="bio" rows="3" style="width:100%;background:#0f1418;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px">${esc(me.bio || '')}</textarea>
+      <label>${t('avatar')}</label><input type="file" accept="image/*" onchange="readImage(this,'avatar')">
+      <label>${t('banner')}</label><input type="file" accept="image/*" onchange="readImage(this,'banner')">
+      <label>${t('socialLinks')}</label><input id="socialLinks" value="${esc(me.socialLinks || '')}" placeholder="Instagram / TikTok / YouTube">
+      <label>${t('donationLink')}</label><input id="donationLink" value="${esc(me.donationLink || '')}" placeholder="https://saweria.co/...">
+      <label>${t('schedule')}</label><input id="nextLiveAt" type="datetime-local" value="${esc((me.nextLiveAt || '').slice(0,16))}">
+      <label>${t('scheduleTitle')}</label><input id="nextLiveTitle" value="${esc(me.nextLiveTitle || '')}">
+      <h3>${t('moderation')}</h3>
+      <label>${t('moderators')}</label><input id="moderators" value="${esc((me.moderators || []).join(', '))}">
+      <label>${t('bannedWords')}</label><input id="bannedWords" value="${esc(me.bannedWords || '')}">
+      <label>${t('slowMode')}</label><input id="slowMode" type="number" min="0" max="120" value="${me.slowMode || 0}">
+      <p class="muted">Chat commands: /ban user · /unban user · /timeout user 10 · /slow 5 · /mod user · /unmod user · /clear</p>
       <label>${t('memberPrice')}</label><select id="memberPrice">${[0,10000,15000,25000,50000,75000,100000,150000,250000,500000,750000,1000000].map((v) => `<option value="${v}" ${v === (me.memberPrice || 0) ? 'selected' : ''}>${v === 0 ? 'Gratis / Free' : 'Rp' + v.toLocaleString('id-ID')}</option>`).join('')}</select>
       <label>${t('memberLink')}</label><input id="memberLink" value="${esc(me.memberLink || '')}" placeholder="https://saweria.co/...">
       <label><input type="checkbox" id="memberOnlyChat" style="width:auto" ${me.memberOnlyChat ? 'checked' : ''}> ${t('memberOnly')}</label>
@@ -200,12 +293,21 @@ async function dashboard() {
       <p>Stream key: <code id="skey">${esc(me.streamKey)}</code></p>
       <p class="muted">${t('keySecret')}</p>
       <button class="btn-dark" onclick="regenKey()">${t('regen')}</button>
+      <h3>${t('stats')}</h3><p class="muted">${me.views || 0} ${t('views')} · ${me.peakViewers || 0} ${t('peak')} · ${Math.round((me.totalLiveSec || 0)/60)} min live · ${me.followers} ${t('followers')} · ${me.members || 0} ${t('members')}</p>
+      <h3>${t('pending')} Membership</h3>${manage.pendingMembers.map((m)=>`<div class="row"><span>@${esc(m.user)} · Rp${Number(m.price||0).toLocaleString('id-ID')}</span><button class="btn-green" onclick="manageAction('memberships','${esc(m.user)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('memberships','${esc(m.user)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
+      <h3>${t('pending')} ${t('donate')}</h3>${manage.pendingDonations.map((d)=>`<div class="row"><span>@${esc(d.from)} · Rp${Number(d.amount||0).toLocaleString('id-ID')} ${esc(d.message||'')}</span><button class="btn-green" onclick="manageAction('donations','${esc(d.id)}','approve')">${t('approve')}</button><button class="btn-dark" onclick="manageAction('donations','${esc(d.id)}','reject')">${t('reject')}</button></div>`).join('') || '<p class="muted">-</p>'}
+      <h3>${t('donationAlert')}</h3><p class="muted">POST /api/alerts/${esc(me.username)}<br>Header x-alert-token: <code>${esc(manage.alertToken || '')}</code></p>
       <p style="margin-top:18px"><button class="btn-dark" onclick="go('#/channel/${esc(me.username)}')">${t('viewChannel')}</button></p>
     </div>`;
 }
+async function manageAction(kind,id,action){ await api(`/api/me/${kind}/${id}/${action}`,{method:'POST'}); dashboard(); }
 async function saveChannel() {
   try {
-    me = await api('/api/me/channel', { method: 'PUT', body: JSON.stringify({ title: document.getElementById('title').value, category: document.getElementById('category').value, memberPrice: +document.getElementById('memberPrice').value, memberLink: document.getElementById('memberLink').value, memberOnlyChat: document.getElementById('memberOnlyChat').checked }) });
+    me = await api('/api/me/channel', { method: 'PUT', body: JSON.stringify({ title: document.getElementById('title').value, category: document.getElementById('category').value, memberPrice: +document.getElementById('memberPrice').value, memberLink: document.getElementById('memberLink').value, memberOnlyChat: document.getElementById('memberOnlyChat').checked,
+      displayName:document.getElementById('displayName').value,bio:document.getElementById('bio').value,socialLinks:document.getElementById('socialLinks').value,
+      donationLink:document.getElementById('donationLink').value,nextLiveAt:document.getElementById('nextLiveAt').value,nextLiveTitle:document.getElementById('nextLiveTitle').value,
+      moderators:document.getElementById('moderators').value,bannedWords:document.getElementById('bannedWords').value,slowMode:+document.getElementById('slowMode').value,
+      avatarData,bannerData }) });
     document.getElementById('err').style.color = 'var(--green)';
     document.getElementById('err').textContent = t('saved');
   } catch (e) { document.getElementById('err').textContent = e.message; }
@@ -225,6 +327,9 @@ async function route() {
   if (h.startsWith('#/login')) { authPage('login'); const q=new URLSearchParams(h.split('?')[1]||''); if(q.get('social')) document.getElementById('err').textContent=q.get('social')==='failed'?t('socialFailed'):t('socialOff'); return; }
   if (h === '#/register') return authPage('register');
   if (h === '#/dashboard') return dashboard();
+  if (h === '#/notifications') return notificationsPage();
+  if (h === '#/rules') return rulesPage();
+  if (h === '#/admin') return adminPage();
   const m = /^#\/channel\/([a-z0-9_]+)$/.exec(h);
   if (m) return channelPage(m[1]);
   return home();
